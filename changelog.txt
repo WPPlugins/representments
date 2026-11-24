@@ -1,0 +1,37 @@
+== Changelog ==
+
+Older releases of representments.com for WooCommerce. readme.txt lists the latest ones.
+
+= 0.2.4 =
+* The plugin's own text, its notices and its emails say chargeback, and its menu item under WooCommerce is now Chargebacks.
+
+= 0.2.3 =
+* A store on the WooCommerce Stripe Gateway is pointed to representments.com for Stripe, which reads its chargebacks.
+* Each PHP file checks that WordPress loaded it, in the form Plugin Check recognises.
+
+= 0.2.2 =
+* Auto-filing is now a setting, File responses for me, and it is off until you turn it on. While it is off the plugin never files a response on its own and never asks representments.com for one.
+* The hourly auto-filing check is scheduled only while the setting is on. Turning it off, disconnecting, deactivating or deleting the plugin removes the check and switches the setting off. Upgrading from 0.2.1 removes it unless you turn the setting on.
+* Jobs are scheduled once after activation or an update, not on every page load.
+* Deleting the plugin removes every setting it stored, the site's connection secret included.
+* Connecting saves the site's id and secret only in the exact form representments.com issues them.
+* Checkout, the billing portal and a plan change's invoice open only on Stripe's own pages.
+* Attached files must be PDF, Word (.docx), text, CSV, JPEG or PNG, 4 MB in all, and are checked by their contents, not their names alone.
+* A copy of a response reaches your browser only when it is a PDF. If your site cannot write the response to a temporary file, nothing is filed.
+* Auto-filing switches itself off when the store leaves Fight or disconnects, and when the person who switched it on can no longer manage WooCommerce. A notice on your WooCommerce screens says when that happens and why, until you dismiss it.
+* The File responses for me switch shows in Settings whenever auto-filing is on, even if your plan cannot be read, so it can always be turned off.
+* Opening the screens no longer clears the new chargeback notice. Dismissing it does.
+* Tested with WooCommerce 11.2.
+
+= 0.2.1 =
+* Fight could file a response on its own before a chargeback's deadline, with no setting to turn it off. Version 0.2.2 replaces this with the opt-in setting, File responses for me.
+* Deleting the plugin tells the service to stop billing, tries three times, and finishes within 15 seconds even when the service cannot be reached.
+* The chargeback list sent to the service carries only what the list shows.
+
+= 0.2.0 =
+* Requests to representments.com sign the query string as well as the route.
+* A new chargeback is emailed once, and chargebacks already open when you connect are shown on screen without an email.
+* The admin screen is built from a shared codebase and runs only its WooCommerce paths.
+
+= 0.1.0 =
+* First release.

@@ -1,0 +1,831 @@
+/*
+ * The shared skin for the three apps (representments.com for Shopify, for
+ * Stripe and for WooCommerce): the approved paper design of 2026-11-07. An ink
+ * sidebar carrying the wordmark and the platform's own logo; the main area on
+ * the site's paper, with Newsreader for titles and big figures and Geist for
+ * everything else; hairline rules; the one purple as a mark (the Dot, the
+ * current-screen dot, bars), never as a ground behind words. Numbers use
+ * tabular figures in the sans; no monospace anywhere.
+ *
+ * Opt in by wrapping the app in an element with `data-rep-skin` (RepSkin.tsx).
+ * Nothing here applies outside that element. Nothing here may name a platform:
+ * src/app/radar/_skin/rules.ts and skin.test.ts hold every app to the same
+ * result.
+ */
+[data-rep-skin] {
+  /* Re-point the screens' tokens at the paper design. */
+  --color-pd-ground: #f2efe8;
+  --color-pd-card: #f2efe8;
+  --color-pd-card-2: #e2dccf;
+  --color-pd-ink: #08060f;
+  --color-pd-soft: #5f5a52;
+  --color-pd-faint: #5f5a52;
+  --color-pd-purple: #7A00E6;
+  --color-pd-ratio: #7A00E6;
+  --color-pd-dispute: #7A00E6;
+  --color-pd-fraud: #7A00E6;
+  --color-pd-outcome: #7A00E6;
+  --color-pd-amber: #7A00E6;
+  --pd-warn: #7A00E6;
+  --color-pd-rule: rgba(8, 6, 15, 0.14);
+  --color-pd-rule-soft: rgba(8, 6, 15, 0.14);
+  --pd-rule-2: rgba(8, 6, 15, 0.14);
+  /* No tinted grounds: every tint is the paper itself. */
+  --pd-ratio-tint: #f2efe8;
+  --pd-purple-tint: #f2efe8;
+  --pd-fraud-tint: #f2efe8;
+  --pd-outcome-tint: #f2efe8;
+  --pd-warn-tint: #f2efe8;
+  /* A chart's series: the purple, then ink and mute. No tints of purple. */
+  --rr-pscale-0: #7A00E6;
+  --rr-pscale-1: #08060f;
+  --rr-pscale-2: #7A00E6;
+  --rr-pscale-3: #5f5a52;
+  --rr-pscale-4: #08060f;
+  --pd-r-lg: 18px;
+  --pd-r-md: 18px;
+  --pd-r-sm: 10px;
+  --pd-pill: 10px;
+  --pd-shadow: none;
+  --pd-shadow-lift: none;
+  --pd-inset-light: none;
+  --rep-serif: var(--font-rep-serif, "Newsreader"), "Newsreader", Georgia, serif;
+  --rep-sans: var(--font-rep-sans, "Geist"), "Geist", "Helvetica Neue", Arial, sans-serif;
+  --pd-display: var(--rep-serif);
+  --pd-data: var(--rep-sans);
+  --pd-text: var(--rep-sans);
+  --rr-nav: 248px;
+  --rr-list: 330px;
+  --rr-gutter-x: 48px;
+  /* The site's one curve (globals.css --spring-easing). */
+  --rep-ease: linear(0, 0.009, 0.035 3%, 0.082, 0.155, 0.255, 0.385, 0.546, 0.722 38%, 0.892, 1.022 49%, 1.044 52%, 1.05 55%, 1.04 60%, 1.018 64%, 0.994 68%, 0.977 72%, 0.97 76%, 0.974 80%, 0.985 85%, 0.997 90%, 1.003 94%, 1.002 97%, 1);
+  background: #f2efe8;
+  color: #08060f;
+  font-family: var(--rep-sans);
+  font-size: 18px;
+  line-height: 1.5;
+  min-height: 100dvh;
+  overflow-x: clip;
+  /* The skin is the width the screens lay out against, in every host (the
+     Next document, an iframe, the WooCommerce admin page). */
+  container: rr-app / inline-size;
+}
+/* The paper is flat: no grain laid over the app. */
+.rr-app:has(> [data-rep-skin])::before { display: none; }
+[data-rep-skin] *,
+[data-rep-skin] *::before,
+[data-rep-skin] *::after {
+  box-shadow: none !important;
+  background-image: none !important;
+  font-style: normal !important;
+  backdrop-filter: none !important;
+}
+/* No monospace or typewriter face anywhere: figures are the sans with tabular
+   numerals. */
+[data-rep-skin] pre,
+[data-rep-skin] code,
+[data-rep-skin] kbd,
+[data-rep-skin] samp,
+[data-rep-skin] .rr-fight-letter pre { font-family: var(--rep-sans) !important; }
+[data-rep-skin] .rr-num,
+[data-rep-skin] .rr-stat-v,
+[data-rep-skin] .rr-delta,
+[data-rep-skin] table,
+[data-rep-skin] .rr-li { font-variant-numeric: tabular-nums; }
+[data-rep-skin] .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* ---- Words in a hue are set in ink: purple is a mark here, not a voice ---- */
+/* Every radar.css rule that colours words with a hue token, given back ink. */
+[data-rep-skin] .rr-link,
+[data-rep-skin] .rr-navi.active .rr-tier,
+[data-rep-skin] .rr-hello em,
+[data-rep-skin] .rr-live,
+[data-rep-skin] .rr-delta.up,
+[data-rep-skin] .rr-delta.down,
+[data-rep-skin] .rr-delta.warn,
+[data-rep-skin] .rr-calc-sum .rr-calc-result,
+[data-rep-skin] .rr-tag--fight,
+[data-rep-skin] .rr-tag--refund,
+[data-rep-skin] .rr-tag--won,
+[data-rep-skin] .rr-tag--fraud,
+[data-rep-skin] .rr-tag--warn,
+[data-rep-skin] .rr-fi-x,
+[data-rep-skin] .rr-chip--score,
+[data-rep-skin] .rr-reasonbox .rb-k,
+[data-rep-skin] .rr-fight-question-invalid > p:first-child,
+[data-rep-skin] [style*="color: var(--color-pd-"]:not([style*="background-color"]),
+[data-rep-skin] [style*="color: var(--pd-warn"]:not([style*="background-color"]),
+[data-rep-skin] [style*="color:var(--color-pd-"]:not([style*="background-color"]),
+[data-rep-skin] [style*="color:var(--pd-warn"]:not([style*="background-color"]) {
+  color: #08060f !important;
+}
+
+/* ---- The frame -------------------------------------------------------- */
+[data-rep-skin] .rr-main,
+[data-rep-skin] .rr-head,
+[data-rep-skin] .rr-rail,
+[data-rep-skin] .rr-foot { background: #f6f7f9; }
+[data-rep-skin] .rr-shell { min-height: 100dvh; position: relative; }
+/* The white menu column runs the full height of the page while the sidebar
+   itself stays pinned to the window (v16, 2026-11-13). */
+[data-rep-skin] .rr-shell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--rr-nav); background: #fff; border-right: 1px solid #e4e7ec; box-sizing: border-box; z-index: 0; }
+[data-rep-skin] .rr-shell > .rr-side { position: sticky; top: 0; height: 100dvh; z-index: 1; overflow-y: auto; }
+/* A closed explainer takes no room, so it cannot widen the page. */
+[data-rep-skin] .rr-explain > .rr-explain-bubble { display: none; }
+[data-rep-skin] .rr-explain:hover > .rr-explain-bubble,
+[data-rep-skin] .rr-explain:focus-visible > .rr-explain-bubble,
+[data-rep-skin] .rr-explain:focus-within > .rr-explain-bubble { display: block; }
+[data-rep-skin] .rr-explain-bubble { background: #08060f; color: #f2efe8; border-radius: 10px; }
+
+/* The sidebar (v16, frozen 2026-11-13): white, the wordmark and tagline,
+   the platform's logo, then the menu with its icons. The current screen sits
+   on the palest purple with purple words. */
+[data-rep-skin] .rr-side {
+  background: #fff;
+  color: #101828;
+  border: 0;
+  padding: 22px 14px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+[data-rep-skin] .rep-lockup { display: flex; flex-direction: column; align-items: flex-start; gap: 0; color: #101828; margin: 0 0 22px; padding: 0 10px; }
+[data-rep-skin] .rep-lockup .rr-brand { display: block; padding: 0; }
+[data-rep-skin] .rep-tagline { display: block; margin-top: 6px; font-family: var(--rep-serif); font-weight: 500; font-size: 14px; line-height: 1.25; letter-spacing: -0.01em; color: #344054; }
+[data-rep-skin] .rep-tagline .rep-nobr { white-space: nowrap; }
+[data-rep-skin] .rep-every { position: relative; display: inline-block; }
+[data-rep-skin] .rep-every svg { position: absolute; left: -2%; top: 80%; width: 104%; height: 7px; overflow: visible; }
+/* The lockup's Dot (founder, 2026-11-16: "with motion like the website"): it
+   drops onto "every", writes the underline and lands as the period, then the
+   period hops on hover as the site header's does (site.module.css headerDotHop;
+   the hop is in the motion block below). */
+[data-rep-skin] .rep-dot { position: absolute; border-radius: 50%; background: #7A00E6; transform-origin: 50% 100%; pointer-events: none; }
+[data-rep-skin] [data-wordmark-period] { transform-box: fill-box; transform-origin: 50% 100%; }
+[data-rep-skin] .rep-cobrand { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; line-height: 1.2; color: #344054; }
+[data-rep-skin] .rep-cobrand > span { white-space: nowrap; }
+[data-rep-skin] .rep-cobrand-logo { display: block; height: 18px; width: auto; flex: none; color: #101828; }
+[data-rep-skin] .rep-cobrand[data-logo="word"] .rep-cobrand-logo { height: 15px; }
+[data-rep-skin] .rep-nav { display: grid; gap: 2px; }
+[data-rep-skin] .rep-nav--ref { margin-top: 22px; padding-top: 14px; border-top: 1px solid #f0f2f5; }
+[data-rep-skin] .rr-navi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  color: #344054;
+  font-size: 15px;
+  font-weight: 500;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+[data-rep-skin] .rr-navi:hover { background: #f2f4f7; color: #101828; }
+[data-rep-skin] .rr-navi.active { background: #f4ecfd; color: #5b00b0; }
+[data-rep-skin] .rep-navicon { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+[data-rep-skin] .rep-connection { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; white-space: nowrap; color: #667085; }
+[data-rep-skin] .rep-livedot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7A00E6; flex: none; }
+[data-rep-skin] .rep-navdot { display: none; }
+[data-rep-skin] .rr-navi .rr-tier { margin-left: auto; font-size: 12px; font-weight: 500; color: #98a2b3; background: transparent; padding: 0; }
+[data-rep-skin] .rr-sidecard { background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; padding: 16px; margin: 28px 0 0; color: #101828; }
+[data-rep-skin] .rr-sidecard h4 { font-family: var(--rep-sans); font-weight: 600; font-size: 15px; color: #101828; margin: 0; }
+[data-rep-skin] .rr-sidecard p { color: #667085; font-size: 13px; line-height: 1.45; margin: 6px 0 0; }
+[data-rep-skin] .rr-side .rr-btn-purple { background: #7A00E6; color: #fff; margin-top: 12px; border-radius: 8px; }
+[data-rep-skin] .rr-sidefoot { margin-top: auto; padding-top: 40px; border: 0; color: #667085; }
+[data-rep-skin] .rr-sidefoot .rr-foot-attr {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 13px !important;
+  color: #667085 !important;
+}
+
+/* The head (v16): the screen's name on the left in Geist, the period and
+   the freshness on the right. */
+[data-rep-skin] .rr-head { display: block; padding: 24px var(--rr-gutter-x) 0; margin: 0; border: 0; }
+[data-rep-skin] .rep-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+[data-rep-skin] .rep-kicker { display: block; font-size: 14px; color: #667085; letter-spacing: 0; text-transform: none; font-weight: 400; }
+[data-rep-skin] .rep-headmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: #667085; font-size: 14px; }
+[data-rep-skin] .rep-period,
+[data-rep-skin] .rep-headmeta .s16-range { display: inline-flex; align-items: center; gap: 10px; border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; padding: 7px 12px; font-size: 14px; color: #667085; }
+[data-rep-skin] .rep-headmeta .s16-range b { color: #101828; font-weight: 500; }
+[data-rep-skin] .rep-refresh {
+  background: transparent;
+  color: #667085;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+[data-rep-skin] h1,
+[data-rep-skin] h2,
+[data-rep-skin] h3,
+[data-rep-skin] h4 { font-family: var(--rep-serif); font-weight: 500; color: #08060f; }
+[data-rep-skin] .rep-screen h1 {
+  font-family: var(--rep-serif);
+  font-weight: 500;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 12px 0 0;
+  padding-bottom: 22px;
+  border-bottom: 1.5px solid #08060f;
+  color: #08060f;
+  overflow-wrap: break-word;
+}
+/* The page title (v16 h1): Geist 600 at 28px closed by a purple full stop, no rule under it. */
+[data-rep-skin] .rr-hello {
+  font-family: var(--rep-sans);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #101828;
+  overflow-wrap: break-word;
+}
+/* The full stop is the brand Dot, drawn as a mark rather than purple type. */
+[data-rep-skin] .rr-hello::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; border-radius: 50%; background: #7A00E6; }
+[data-rep-skin] .rep-dot,
+[data-rep-skin] .rep-screen h1::after {
+  display: inline-block;
+  width: 0.16em;
+  height: 0.16em;
+  margin-left: 0.06em;
+  border-radius: 50%;
+  background: #7A00E6;
+}
+[data-rep-skin] .rep-screen h1::after { content: ""; }
+[data-rep-skin] .rep-nobr { white-space: normal; }
+[data-rep-skin] .rep-tie { white-space: nowrap; }
+[data-rep-skin] .rr-subtle { margin: 6px 0 0; font-size: 14px; color: #667085; }
+[data-rep-skin] .rr-main { padding: 20px var(--rr-gutter-x) 56px; min-width: 0; }
+
+/* ---- Overview --------------------------------------------------------- */
+[data-rep-skin] .rep-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 24px 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(8, 6, 15, 0.14);
+}
+[data-rep-skin] .rep-fig { min-width: 0; }
+[data-rep-skin] .rep-fig-k { font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rep-fig-v { font-family: var(--rep-serif); font-weight: 500; font-size: clamp(36px, 3.4vw, 50px); line-height: 1.08; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rep-fig-v .rr-num { font-family: var(--rep-serif); }
+[data-rep-skin] .rep-fig-txt { font-family: var(--rep-sans); font-size: 20px; letter-spacing: 0; }
+[data-rep-skin] .rep-fig-s { font-size: 18px; color: #5f5a52; margin-top: 4px; font-variant-numeric: tabular-nums; }
+/* Figures read whole: the currency and percent signs sit at full size. */
+[data-rep-skin] .rr-num > span { font-size: inherit !important; vertical-align: baseline !important; color: inherit !important; margin: 0 !important; }
+
+[data-rep-skin] .rep-overgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px 40px; margin-top: 32px; }
+[data-rep-skin] .rep-overmain,
+[data-rep-skin] .rep-overside { min-width: 0; }
+[data-rep-skin] .rep-overmain:only-child { grid-column: 1 / -1; }
+[data-rep-skin] .rep-sec { margin-bottom: 32px; }
+[data-rep-skin] .rep-sechead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 10px; }
+[data-rep-skin] .rep-sechead h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0; }
+[data-rep-skin] .rep-secnote { font-size: 18px; color: #5f5a52; }
+
+[data-rep-skin] .rep-table { width: 100%; border-collapse: collapse; font-size: 18px; }
+[data-rep-skin] .rep-table th {
+  text-align: left;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #5f5a52;
+  padding: 8px 10px 8px 0;
+  border-bottom: 1.5px solid #08060f;
+  white-space: nowrap;
+}
+[data-rep-skin] .rep-table td { padding: 10px 10px 10px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); vertical-align: top; }
+[data-rep-skin] .rep-table .rep-num { text-align: right; white-space: nowrap; }
+[data-rep-skin] .rep-table .rep-id { white-space: nowrap; }
+
+[data-rep-skin] .rep-brands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 24px; margin-top: 8px; padding-top: 20px; border-top: 1.5px solid #08060f; }
+[data-rep-skin] .rep-brand { min-width: 0; }
+[data-rep-skin] .rep-brand-k { font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rep-brand-v { font-family: var(--rep-serif); font-weight: 500; font-size: 30px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rep-brand-v .rep-fig-txt { font-size: 18px; }
+/* The highest rate keeps its mark as the brand's Dot, never purple words. */
+[data-rep-skin] .rep-brand--high .rep-brand-v { color: #08060f; }
+[data-rep-skin] .rep-brand--high .rep-brand-v::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #7A00E6; vertical-align: baseline; }
+[data-rep-skin] .rep-brand-s { font-size: 18px; color: #5f5a52; font-variant-numeric: tabular-nums; }
+
+[data-rep-skin] .rep-bars { list-style: none; margin: 0; padding: 0; }
+[data-rep-skin] .rep-bars li { display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); font-size: 18px; }
+[data-rep-skin] .rep-bars-track { display: block; height: 5px; background: #e2dccf; }
+[data-rep-skin] .rep-bars-fill { display: block; height: 100%; background: #7A00E6; }
+[data-rep-skin] .rep-bars-v { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- Panels below the fold: flat, divided by a hairline --------------- */
+[data-rep-skin] .rr-panel,
+[data-rep-skin] .rr-banner,
+[data-rep-skin] .rr-banner--muted {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(8, 6, 15, 0.14);
+  border-radius: 0;
+  padding: 24px 0;
+  color: #08060f;
+}
+[data-rep-skin] .rr-panel:hover { transform: none; }
+[data-rep-skin] .rr-panel--muted h3 { color: #5f5a52; }
+
+/* No rails: a verdict or a pattern is named in words, never marked by a
+   coloured bar beside it. No capsule counts: a count is its numeral. */
+[data-rep-skin] .rr-vs-tick,
+[data-rep-skin] .rr-policy-tick { display: none; }
+[data-rep-skin] .rr-policy-n { background: transparent; border-radius: 0; padding: 0; font-weight: 500; color: #5f5a52; }
+[data-rep-skin] .rr-vs-cell,
+[data-rep-skin] .rr-policy { padding-left: 0; }
+
+/* Labels in sentence case: the small capitals belong to table and list-group
+   headings only. */
+[data-rep-skin] .rr-label,
+[data-rep-skin] .rr-stat-k,
+[data-rep-skin] .rr-split .k,
+[data-rep-skin] .rr-foot-attr,
+[data-rep-skin] .vb-k,
+[data-rep-skin] .rr-intel-k,
+[data-rep-skin] .rb-k {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 18px;
+  font-weight: 400;
+  color: #5f5a52;
+}
+
+/* Big figures in the serif; small numerals stay in the sans. */
+[data-rep-skin] .rr-hero-fig,
+[data-rep-skin] .rr-hero-fig .rr-num,
+[data-rep-skin] .rr-stat-v,
+[data-rep-skin] .rr-stat-v .rr-num,
+[data-rep-skin] .rr-vs-n,
+[data-rep-skin] .rr-split .v,
+[data-rep-skin] .rr-share-v,
+[data-rep-skin] .rr-cardh .rr-num {
+  font-family: var(--rep-serif);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+[data-rep-skin] .rr-banner { display: block; margin: 8px 0 0; font-size: 18px; }
+[data-rep-skin] .rr-banner b { font-weight: 500; }
+[data-rep-skin] .rr-banner p { color: #5f5a52; margin-top: 4px; }
+[data-rep-skin] .rr-banner-tick { display: none; }
+[data-rep-skin] .rr-cardh h3,
+[data-rep-skin] .rr-cardh h2 { font-family: var(--rep-serif); font-weight: 500; font-size: 24px; }
+[data-rep-skin] .rr-stat { background: transparent; border-radius: 0; padding: 0; }
+[data-rep-skin] .rr-stat-tick { display: none; }
+[data-rep-skin] .rr-stat-v { font-family: var(--rep-serif); }
+[data-rep-skin] .rr-statrow { gap: 24px; background: transparent; border: 0; border-radius: 0; padding: 0 0 24px; border-bottom: 1px solid rgba(8, 6, 15, 0.14); margin-bottom: 8px; }
+
+/* No capsules: a tag, a badge, a score or a deadline is its word. */
+[data-rep-skin] .rr-tier,
+[data-rep-skin] .rr-tag,
+[data-rep-skin] .rr-chip,
+[data-rep-skin] .rr-badge,
+[data-rep-skin] .rr-status,
+[data-rep-skin] .rr-score,
+[data-rep-skin] .rr-eviq,
+[data-rep-skin] .rr-due,
+[data-rep-skin] .rr-datepill,
+[data-rep-skin] .rr-live,
+[data-rep-skin] .vb-ev {
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  height: auto !important;
+  color: inherit;
+  font-weight: 400;
+}
+[data-rep-skin] .rr-dot,
+[data-rep-skin] .rr-livedot { background: #7A00E6; }
+
+/* ---- Decide: the list on a darker paper, the case beside it ------------ */
+[data-rep-skin] .rr-listcol { background: #e2dccf; border: 0; padding: 0 24px 32px 32px; min-width: 0; }
+[data-rep-skin] .rr-listsearch { padding: 0; margin: 0 0 16px; border: 0; background: transparent; }
+[data-rep-skin] .rr-search { display: block; background: transparent !important; padding: 0; border: 0; font-size: 18px; }
+[data-rep-skin] .rr-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(8, 6, 15, 0.14);
+  border-radius: 10px;
+  font-size: 18px;
+}
+[data-rep-skin] .rep-listcount { margin: 8px 0 0; font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rr-listscroll { max-height: none; overflow: visible; }
+[data-rep-skin] .rr-ligroup { margin-bottom: 20px; }
+[data-rep-skin] .rr-ligroup-h {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 10px 0 8px;
+  border-bottom: 1.5px solid #08060f;
+  font-size: 18px;
+  font-weight: 600;
+  /* Sentence case: radar.css sets these in capitals underneath. */
+  letter-spacing: 0;
+  text-transform: none;
+  color: #08060f;
+  background: transparent;
+}
+[data-rep-skin] .rr-ligroup-h b { font-weight: 600; }
+[data-rep-skin] .rr-ligroup-w { margin-left: auto; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rr-ligroup-more { font-size: 18px; color: #5f5a52; margin: 8px 0 0; }
+[data-rep-skin] .rr-li {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(8, 6, 15, 0.14);
+  border-radius: 0;
+  padding: 11px 0;
+  color: #08060f;
+  font: inherit;
+  cursor: pointer;
+}
+[data-rep-skin] .rr-li-top,
+[data-rep-skin] .rr-li-bot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+[data-rep-skin] .rr-li-top { font-size: 18px; }
+[data-rep-skin] .rr-li-id { font-size: 18px; font-weight: 400; color: inherit; }
+/* The second line wraps under a narrow column (Decide's list) rather than
+   squeezing its last part into a clipped sliver. */
+[data-rep-skin] .rr-li-bot { font-size: 18px; color: #5f5a52; margin-top: 3px; flex-wrap: wrap; row-gap: 0; }
+[data-rep-skin] .rr-li-bot .rep-li-odds { white-space: nowrap; }
+[data-rep-skin] .rr-li-bot .rr-due { color: inherit !important; }
+[data-rep-skin] .rr-li:hover { background: rgba(8, 6, 15, 0.06); }
+[data-rep-skin] .rr-li.on {
+  background: #08060f;
+  color: #f2efe8;
+  margin-inline: -14px;
+  padding-inline: 14px;
+  width: calc(100% + 28px);
+}
+[data-rep-skin] .rr-li.on .rr-li-bot { color: rgba(242, 239, 232, 0.62); }
+
+[data-rep-skin] .rr-detail { background: #f2efe8; padding: 40px var(--rr-gutter-x) 40px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px 40px; align-content: start; border: 0; }
+[data-rep-skin] .rep-casehead { grid-column: 1 / -1; min-width: 0; }
+[data-rep-skin] .rr-detailmain { grid-column: 1; min-width: 0; padding: 0; border: 0; }
+[data-rep-skin] .rr-review { grid-column: 2; min-width: 0; padding: 0; border: 0; background: transparent; }
+[data-rep-skin] .rep-caseline { margin: 0; font-size: 18px; color: #5f5a52; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+[data-rep-skin] .rep-verdict { font-size: clamp(30px, 3.2vw, 48px); line-height: 1.08; letter-spacing: -0.02em; margin: 8px 0 0; padding-bottom: 18px; border-bottom: 1.5px solid #08060f; }
+[data-rep-skin] .rep-eq {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(8, 6, 15, 0.14);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+[data-rep-skin] .rep-eq-note { color: #5f5a52; font-size: 18px; }
+[data-rep-skin] .rep-rationale { margin: 0 0 12px; font-size: 18px; line-height: 1.55; }
+[data-rep-skin] .rr-verdictnote { margin: 0 0 24px; font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rr-reasonbox { background: transparent; padding: 0; }
+
+[data-rep-skin] .rep-evidence { margin: 0 0 24px; }
+[data-rep-skin] .rep-evidence-verdict { margin: 0 0 8px; font-size: 18px; }
+[data-rep-skin] .rep-evidence-verdict b { font-weight: 600; }
+[data-rep-skin] .rep-evtable { width: 100%; border-collapse: collapse; font-size: 18px; }
+[data-rep-skin] .rep-evtable th {
+  text-align: left;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #5f5a52;
+  padding: 8px 10px 8px 0;
+  border-bottom: 1.5px solid #08060f;
+  vertical-align: bottom;
+}
+[data-rep-skin] .rep-evtable td { padding: 10px 10px 10px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); vertical-align: top; }
+[data-rep-skin] .rep-evtable td.rep-evmark { width: 24px; text-align: center; }
+[data-rep-skin] .rep-evtable tr[data-present="no"] td:last-child,
+[data-rep-skin] .rep-evtable tr[data-present="unchecked"] td:last-child { color: #5f5a52; }
+[data-rep-skin] .rep-evidence-ce3 { margin: 12px 0 0; font-size: 18px; font-weight: 600; }
+[data-rep-skin] .rep-evidence-note { margin: 12px 0 0; font-size: 18px; line-height: 1.55; }
+
+[data-rep-skin] .rep-evtile { background: #08060f; color: #f2efe8; border-radius: 18px; padding: 20px 22px 18px; margin-bottom: 28px; }
+[data-rep-skin] .rep-evtile-k { margin: 0; font-size: 18px; color: rgba(242, 239, 232, 0.62); }
+[data-rep-skin] .rep-evtile-v { margin: 0; font-family: var(--rep-serif); font-weight: 500; font-size: 44px; line-height: 1.05; }
+[data-rep-skin] .rep-evtile-bars { display: flex; gap: 6px; margin-top: 12px; }
+[data-rep-skin] .rep-evtile-bars > span { flex: 1; height: 7px; background: #13101f; }
+[data-rep-skin] .rep-evtile-bars > span[data-on] { background: #7A00E6; }
+/* Fight's tile: the evidence tile's ink, bars and word, plus the three steps
+   under the bars, the build action (cream on ink) and the accept link. */
+[data-rep-skin] .rr-fight-note,
+[data-rep-skin] .rr-fight-letter > p,
+[data-rep-skin] .rr-fight-summary p { font-size: 18px; line-height: 1.5; }
+[data-rep-skin] .rr-fight-letter h3 { font-size: max(18px, var(--rr-fs-h3)); }
+[data-rep-skin] .rep-lettertext { white-space: pre-wrap; font-size: 18px; line-height: 1.55; margin: 12px 0; }
+[data-rep-skin] .rep-fightsteps { display: flex; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
+[data-rep-skin] .rep-fightsteps li { flex: 1; font-size: 18px; color: rgba(242, 239, 232, 0.62); }
+[data-rep-skin] .rep-fightsteps li[data-on] { color: #f2efe8; }
+[data-rep-skin] .rep-fighttile .rep-tilebtn { display: inline-flex; align-items: center; margin-top: 18px; padding: 0 20px; background: #f2efe8; color: #08060f; border: 0; }
+[data-rep-skin] .rep-fighttile .rep-tilebtn:disabled { opacity: 0.62; cursor: default; }
+[data-rep-skin] .rep-fighttile .rep-tilenote { margin: 10px 0 0; font-size: 18px; color: rgba(242, 239, 232, 0.62); }
+[data-rep-skin] .rep-fighttile button.rep-tilelink { background: none; border: 0; padding: 0; font: inherit; font-size: 18px; cursor: pointer; text-align: left; }
+[data-rep-skin] .rep-fighttile button.rep-tilelink:disabled { opacity: 0.62; cursor: default; }
+[data-rep-skin] .rep-fighttile .rep-tilelink { display: block; margin-top: 14px; font-size: 18px; color: #f2efe8; text-decoration: underline; text-underline-offset: 3px; }
+
+[data-rep-skin] .rep-audit { width: 100%; border-collapse: collapse; font-size: 18px; }
+[data-rep-skin] .rep-audit thead th {
+  text-align: left;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #5f5a52;
+  padding: 8px 0;
+  border-bottom: 1.5px solid #08060f;
+}
+[data-rep-skin] .rep-audit thead th:last-child,
+[data-rep-skin] .rep-audit td { text-align: right; }
+[data-rep-skin] .rep-audit tbody th { text-align: left; font-weight: 400; padding: 10px 8px 10px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); }
+[data-rep-skin] .rep-audit td { padding: 10px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); white-space: nowrap; }
+[data-rep-skin] .rep-audit-s { display: block; font-size: 18px; color: #5f5a52; white-space: normal; }
+[data-rep-skin] .rep-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+
+[data-rep-skin] .rr-casepattern { background: transparent; border: 0; border-top: 1px solid rgba(8, 6, 15, 0.14); border-radius: 0; padding: 20px 0 0; margin-top: 8px; }
+[data-rep-skin] .rr-below { padding: 0 var(--rr-gutter-x) 8px; }
+
+/* ---- CTAs: one ink block per view; everything else is words ------------ */
+[data-rep-skin] .rr-btn { background: transparent; color: #08060f; border-radius: 10px; min-height: 44px; font-size: 18px; }
+/* The Fight action wraps inside its column; on one line it ran under the status card at 1280. */
+[data-rep-skin] .rr-fight-download .rr-btn { white-space: normal; text-align: left; max-width: 100%; }
+[data-rep-skin] .rr-btn-soft { background: #e2dccf; color: #08060f; border: 0; }
+[data-rep-skin] .rr-main .rr-btn-purple,
+[data-rep-skin] .rr-detail .rr-btn-purple,
+[data-rep-skin] .rep-screen .rr-btn-purple,
+[data-rep-skin] .rep-cta {
+  display: inline-flex;
+  align-items: center;
+  background: #08060f;
+  color: #f2efe8;
+  border: 0;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+[data-rep-skin] .rr-main .rr-btn-purple[data-cta="secondary"],
+[data-rep-skin] .rr-detail .rr-btn-purple[data-cta="secondary"],
+[data-rep-skin] .rep-screen .rr-btn-purple[data-cta="secondary"] { background: transparent; color: #08060f; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+[data-rep-skin] .rep-ghost { background: transparent; color: #08060f; border: 0; min-height: 44px; padding: 0; font-size: 18px; text-decoration: underline; cursor: pointer; }
+
+/* ---- The foot ---------------------------------------------------------- */
+[data-rep-skin] .rr-foot { padding: 28px var(--rr-gutter-x); border: 0; border-top: 1px solid rgba(8, 6, 15, 0.14); margin: 0; }
+[data-rep-skin] .rr-foot-note { font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rr-foot-attr { color: #5f5a52; }
+
+/* ---- Screens the app draws itself: Plans, Settings, states ------------- */
+[data-rep-skin] .rep-solo-top { background: #fff; border-bottom: 1px solid #e4e7ec; padding: 18px var(--rr-gutter-x); }
+[data-rep-skin] .rep-solo-top .rep-lockup { margin: 0; }
+[data-rep-skin] .rep-screen { padding: 32px var(--rr-gutter-x) 40px; }
+[data-rep-skin] .rep-screen h1 { margin-bottom: 28px; }
+[data-rep-skin] .rep-screen p { margin: 0; }
+[data-rep-skin] .rep-band { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px 40px; margin: 0 0 28px; }
+[data-rep-skin] .rep-band p { margin: 0; }
+[data-rep-skin] .rep-band-k { font-size: 18px; color: #5f5a52; margin: 0 0 4px; }
+[data-rep-skin] .rep-amount { font-family: var(--rep-serif); font-weight: 500; font-size: clamp(36px, 4vw, 56px); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rep-band-v { font-size: 18px; font-weight: 500; }
+[data-rep-skin] .rep-band-note { font-size: 18px; line-height: 1.5; max-width: 34em; color: #5f5a52; }
+[data-rep-skin] .rep-mute { color: #5f5a52; font-size: 18px; }
+[data-rep-skin] .rep-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 32px; max-width: 40em; }
+[data-rep-skin] .rep-switch { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 18px; font-weight: 500; color: #08060f; cursor: pointer; }
+[data-rep-skin] .rep-switch input { width: 24px; height: 24px; margin: 0; accent-color: #08060f; cursor: pointer; }
+[data-rep-skin] .rep-switch input:disabled { cursor: default; }
+[data-rep-skin] .rep-field { color: #08060f; border: 1px solid rgba(8, 6, 15, 0.14); border-radius: 10px; min-height: 44px; padding: 12px 16px; font-size: 18px; max-width: 380px; width: 100%; }
+[data-rep-skin] .rep-interval { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+[data-rep-skin] .rep-interval button { border: 0; background: #e2dccf; color: #08060f; border-radius: 10px; min-height: 44px; padding: 0 16px; font-size: 18px; cursor: pointer; }
+[data-rep-skin] .rep-interval button[aria-pressed="true"] { background: #08060f; color: #f2efe8; }
+[data-rep-skin] .rep-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+[data-rep-skin] .rep-plan { background: #e2dccf; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+[data-rep-skin] .rep-plan h2 { font-size: 24px; margin: 0; }
+[data-rep-skin] .rep-price { font-family: var(--rep-serif); font-weight: 500; font-size: 28px; line-height: 1.15; }
+
+/* ---- Fight ------------------------------------------------------------- */
+[data-rep-skin] .rr-fight-list { list-style: none; margin: 0; padding: 0; }
+[data-rep-skin] .rr-fight-list-row a { display: block; padding: 14px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); color: #08060f; font-size: 18px; text-decoration: none; }
+[data-rep-skin] .rr-fight-list-row a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Fields and links stay visible (WCAG 1.4.1, 1.4.11, 2.4.7) ---------- */
+[data-rep-skin] input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+[data-rep-skin] textarea,
+[data-rep-skin] select {
+  background: #f2efe8 !important;
+  color: #08060f !important;
+}
+[data-rep-skin] input::placeholder,
+[data-rep-skin] textarea::placeholder { color: #5f5a52 !important; opacity: 1; }
+[data-rep-skin] :focus-visible,
+[data-rep-skin] input:focus,
+[data-rep-skin] textarea:focus,
+[data-rep-skin] select:focus { outline: 2px solid #08060f !important; outline-offset: 2px; }
+[data-rep-skin] .rr-side :focus-visible { outline-color: #CDA6F7 !important; }
+[data-rep-skin] .rr-link { color: #08060f; text-decoration: underline !important; text-underline-offset: 3px; }
+
+/* ---- Wide desk: the list and the case side by side -------------------- */
+@container rr-app (min-width: 1081px) {
+  [data-rep-skin] .rr-shell--detail { grid-template-columns: var(--rr-nav) var(--rr-list) minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; }
+  [data-rep-skin] .rr-shell--detail > .rr-head { grid-column: 2; grid-row: 1; background: #e2dccf; padding: 40px 24px 20px 32px; }
+  [data-rep-skin] .rr-shell--detail > .rr-head .rr-hello { font-size: 44px; border-bottom: 0; padding-bottom: 0; }
+  [data-rep-skin] .rr-shell--detail > .rr-head .rep-kicker,
+  [data-rep-skin] .rr-shell--detail > .rr-head .rep-headmeta { font-size: 18px; }
+  [data-rep-skin] .rr-shell--detail > .rr-listcol { grid-column: 2; grid-row: 2; }
+  [data-rep-skin] .rr-shell--detail > .rr-detail { grid-column: 3; grid-row: 1 / span 2; }
+  [data-rep-skin] .rr-shell--detail > .rr-below { grid-column: 2 / -1; grid-row: 3; }
+  [data-rep-skin] .rr-shell--detail > .rr-foot { grid-column: 2 / -1; grid-row: 4; }
+}
+
+/* ---- Narrower content: one column of figures, the case under the list -- */
+/* The Overview table needs about 855px; beside a 300px right column that
+   only fits once the container (sidebar included) reaches about 1560px. */
+@container rr-app (max-width: 1560px) {
+  [data-rep-skin] .rep-overgrid { grid-template-columns: minmax(0, 1fr); }
+}
+@container rr-app (max-width: 1080px) {
+  [data-rep-skin] .rr-detail { grid-template-columns: minmax(0, 1fr); }
+  [data-rep-skin] .rr-detailmain,
+  [data-rep-skin] .rr-review { grid-column: 1; }
+  [data-rep-skin] .rr-listcol { padding: 24px var(--rr-gutter-x); }
+}
+
+/* ---- Phone: the sidebar becomes a top band, tables become rows -------- */
+@container rr-app (max-width: 720px) {
+  [data-rep-skin] { --rr-gutter-x: 16px; }
+  [data-rep-skin] .rr-shell::before { display: none; }
+  /* One column: every part of the frame takes the full width, in order. */
+  [data-rep-skin] .rr-shell,
+  [data-rep-skin] .rr-shell--rail,
+  [data-rep-skin] .rr-shell--detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  [data-rep-skin] .rr-shell > * { grid-column: 1 / -1 !important; grid-row: auto !important; min-width: 0; }
+  [data-rep-skin] .rr-bento2,
+  [data-rep-skin] .rr-bento,
+  [data-rep-skin] .rr-restraint-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-rep-skin] .rr-shell > .rr-side { position: static; height: auto; padding: 16px; overflow: visible; border-bottom: 1px solid #e4e7ec; }
+  [data-rep-skin] .rep-lockup { margin-bottom: 12px; }
+  [data-rep-skin] .rep-nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: 2px 4px; }
+  [data-rep-skin] .rep-nav--ref { margin-top: 4px; padding-top: 0; border: 0; }
+  [data-rep-skin] .rr-navi { white-space: nowrap; }
+  [data-rep-skin] .rr-navi .rr-tier { display: none; }
+  [data-rep-skin] .rr-sidecard,
+  [data-rep-skin] .rr-sidefoot { display: none; }
+  [data-rep-skin] .rr-head { padding-top: 16px; }
+  [data-rep-skin] .rep-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+  [data-rep-skin] .rep-brands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-rep-skin] .rep-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  [data-rep-skin] .rep-table,
+  [data-rep-skin] .rep-table tbody { display: block; }
+  [data-rep-skin] .rep-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; padding: 12px 0; border-bottom: 1px solid rgba(8, 6, 15, 0.14); }
+  [data-rep-skin] .rep-table td { display: block; padding: 0; border: 0; text-align: left !important; white-space: normal; }
+  [data-rep-skin] .rep-table td::before { content: attr(data-label); display: block; font-size: 18px; text-transform: none; color: #5f5a52; }
+  [data-rep-skin] .rep-table td:empty { display: none; }
+  [data-rep-skin] .rr-listcol { padding: 16px; }
+  /* The list stays a bounded navigator above the case, the one inner scroll. */
+  [data-rep-skin] .rr-listscroll { max-height: 44vh; overflow-y: auto; }
+  [data-rep-skin] .rr-detail { padding: 24px 16px; }
+  [data-rep-skin] .rr-li.on { margin-inline: -8px; padding-inline: 8px; width: calc(100% + 16px); }
+  [data-rep-skin] .rep-eq { font-size: 18px; }
+  [data-rep-skin] .rep-evtable,
+  [data-rep-skin] .rep-audit { font-size: 18px; }
+  [data-rep-skin] .rep-audit td { white-space: normal; }
+}
+
+/* ---- Motion: a gentle rise on the site's curve, only when asked for ---- */
+@media (prefers-reduced-motion: no-preference) {
+  [data-rep-skin] .rr-head,
+  [data-rep-skin] .rep-figs,
+  [data-rep-skin] .rep-overgrid,
+  [data-rep-skin] .rr-listcol,
+  [data-rep-skin] .rr-detail {
+    animation: rep-rise 520ms var(--rep-ease) both;
+  }
+  [data-rep-skin] .rep-figs { animation-delay: 60ms; }
+  [data-rep-skin] .rep-overgrid,
+  [data-rep-skin] .rr-detail { animation-delay: 120ms; }
+  [data-rep-skin] .rep-bars-fill { animation: rep-grow 700ms var(--rep-ease) 200ms both; transform-origin: left; }
+  [data-rep-skin] .rr-li { transition: background-color 160ms var(--rep-ease), color 160ms var(--rep-ease); }
+  @keyframes rep-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes rep-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  /* The lockup's period hops on hover, as the site header's Dot does. */
+  @keyframes repDotHop {
+    0% { transform: translateY(0) scale(1, 1); }
+    7% { transform: translateY(0) scale(1.3, 0.75); }
+    14% { transform: translateY(0) scale(1, 1); }
+    38% { transform: translateY(-500%) scale(1, 1); }
+    60% { transform: translateY(0) scale(1, 1); }
+    65% { transform: translateY(0) scale(1.3, 0.75); }
+    70% { transform: translateY(0) scale(1, 1); }
+    80% { transform: translateY(-130%); }
+    90% { transform: translateY(0) scale(1.12, 0.9); }
+    95%, 100% { transform: translateY(0) scale(1, 1); }
+  }
+  @media (hover: hover) {
+    [data-rep-skin] .rr-brand:hover [data-wordmark-period][data-period-state="rest"] { animation: repDotHop 0.85s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  }
+  /* Touch: a press hops it, as the pointer would (site.module.css). */
+  @media (hover: none) {
+    [data-rep-skin] .rr-brand:active [data-wordmark-period][data-period-state="rest"] { animation: repDotHop 0.85s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  }
+}
+
+/* The 18px floor (founder, 2026-11-08: nothing under 18px). The skin's own
+   rules all sit at 18px or more (skin.test.ts); this catches the sizes the
+   older radar.css rules, the Tailwind size classes and inline styles still set
+   on the shared screens, and app-skin-audit.mjs proves it in a browser. */
+[data-rep-skin] [class*="text-[1"],
+[data-rep-skin] [style*="font-size"],
+[data-rep-skin] th, [data-rep-skin] td, [data-rep-skin] i, [data-rep-skin] b,
+[data-rep-skin] .rr-body, [data-rep-skin] .rr-num, [data-rep-skin] .rr-tag,
+[data-rep-skin] .rr-due, [data-rep-skin] .rr-link, [data-rep-skin] .rr-hero-sub,
+[data-rep-skin] .rr-vs-k, [data-rep-skin] .rr-stat-txt, [data-rep-skin] .rr-delta,
+[data-rep-skin] .rr-mix-key, [data-rep-skin] .rr-share-v, [data-rep-skin] .rr-status,
+[data-rep-skin] .rr-casepattern-t, [data-rep-skin] .rr-casepattern-r,
+[data-rep-skin] .rr-policy-t, [data-rep-skin] .rr-policy-r, [data-rep-skin] .rr-policy-n,
+[data-rep-skin] .rr-restraint-b, [data-rep-skin] .r-s, [data-rep-skin] .r-t,
+[data-rep-skin] .rr-calc-subject, [data-rep-skin] .rr-calc-why, [data-rep-skin] .rr-calc-sum,
+[data-rep-skin] .rr-calc-op, [data-rep-skin] .rr-def-b, [data-rep-skin] .rr-def-t, [data-rep-skin] .rr-qa-q,
+[data-rep-skin] .rr-qa-a, [data-rep-skin] .rr-qa-n, [data-rep-skin] .rr-eq, [data-rep-skin] .rr-eq span,
+[data-rep-skin] .rr-empty-t, [data-rep-skin] .rr-empty-s, [data-rep-skin] .rr-plan-included,
+[data-rep-skin] .text-sm, [data-rep-skin] .text-xs,
+[data-rep-skin] .rr-explain-t, [data-rep-skin] .rr-explain-b,
+[data-rep-skin] .rr-app,
+[data-rep-skin] .rr-seg > span, [data-rep-skin] .rr-calc-sum .rr-calc-result, [data-rep-skin] .rr-netrate-name,
+[data-rep-skin] .rr-fight-summary p:first-child,
+[data-rep-skin] .rr-fight-question > p:first-child, [data-rep-skin] .rr-fight-choice, [data-rep-skin] .rr-fight-tick,
+[data-rep-skin] .rr-fight-field, [data-rep-skin] .rr-fight-field input,
+[data-rep-skin] .rr-fight-business-field label, [data-rep-skin] .rr-fight-business-field input,
+[data-rep-skin] .rr-fight-letter h4, [data-rep-skin] .rr-fight-letter pre, [data-rep-skin] .rr-fight-letter li,
+[data-rep-skin] .rr-fight-exhibit label, [data-rep-skin] .rr-fight-exhibit input[type="file"] {
+  font-size: 18px !important;
+}
+/* A Measure figure's number is set in an .rr-num span by Figure: it takes the
+   figure's own size, not the 18px floor above. */
+[data-rep-skin] .rep-fig-v .rr-num { font-size: inherit !important; }
+
+/* Shopify: the menu is Shopify's own (App Bridge), so the shell drops its
+   sidebar column and the lockup sits on an ink band above the screen. */
+[data-rep-skin] .rep-topband { background: #fff; border-bottom: 1px solid #e4e7ec; padding: 18px var(--rr-gutter-x); }
+[data-rep-skin] .rep-topband .rep-lockup,
+[data-rep-skin] .rep-solo-top .rep-lockup { margin: 0; padding: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+[data-rep-skin] .rep-topband .rep-tagline,
+[data-rep-skin] .rep-topband .rep-cobrand,
+[data-rep-skin] .rep-solo-top .rep-tagline,
+[data-rep-skin] .rep-solo-top .rep-cobrand { margin-top: 0; }
+[data-rep-skin] .rr-shell--topnav { --rr-nav: 0px; }
+[data-rep-skin] .rr-shell--topnav::before { display: none; }
+
+/* Measure's one upgrade: a white card like every v16 card, the button in
+   the brand purple (v16, 2026-11-13: no words on a dark ground). */
+[data-rep-skin] .rep-uptile { background: #fff; color: #101828; border: 1px solid #e4e7ec; border-radius: 12px; padding: 20px; align-self: start; }
+[data-rep-skin] .rep-uptile-k { margin: 0; font-size: 13px; color: #667085; }
+[data-rep-skin] .rep-uptile-h { margin: 6px 0 14px; font-family: var(--rep-sans); font-weight: 600; font-size: 18px; line-height: 1.3; color: #101828; }
+[data-rep-skin] .rep-uptile-prices { margin: 0; }
+[data-rep-skin] .rep-uptile-prices div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px; border-top: 1px solid #f0f2f5; }
+[data-rep-skin] .rep-uptile-prices dd { margin: 0; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rep-uptile-note { margin: 10px 0 14px; font-size: 13px; color: #667085; }
+[data-rep-skin] .rep-uptile .rr-btn-purple { background: #7A00E6; color: #fff; }
+
+/* ---- Sentence case everywhere -----------------------------------------
+   radar.css sets many labels in capitals (.rr-table th, .rr-stat-k, …) with
+   selectors that outrank a plain skin rule; the skin never uses capitals. */
+[data-rep-skin] *,
+[data-rep-skin] *::before,
+[data-rep-skin] *::after { text-transform: none !important; }
+
+/* ---- Plans (W2e): the store's own prices, flat, nothing under 18px --------- */
+[data-rep-skin] .rep-plans { padding: 24px var(--rr-gutter-x) 40px; }
+[data-rep-skin] .rep-plans-banner { margin: 0 0 24px; padding: 20px 22px; background: #e2dccf; border-radius: 12px; font-size: 18px; color: #08060f; }
+[data-rep-skin] .rep-plans-banner p { margin: 0 0 14px; }
+[data-rep-skin] .rep-plans-banner p:last-child { margin: 0; }
+[data-rep-skin] .rep-plans-interval { display: flex; gap: 24px; margin: 0 0 24px; }
+[data-rep-skin] .rep-plans-interval button { background: transparent; border: 0; padding: 0; min-height: 44px; font-size: 18px; color: #5f5a52; cursor: pointer; }
+[data-rep-skin] .rep-plans-interval button.on { color: #08060f; font-weight: 600; text-decoration: underline; text-underline-offset: 6px; }
+[data-rep-skin] .rep-plans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+[data-rep-skin] .rep-plans-card { display: flex; flex-direction: column; padding: 26px 24px; }
+[data-rep-skin] .rep-plans-name { margin: 0; font-family: var(--rep-serif); font-weight: 500; font-size: 26px; }
+[data-rep-skin] .rep-plans-price { margin: 12px 0 0; font-family: var(--rep-serif); font-weight: 500; font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+[data-rep-skin] .rep-plans-job { margin: 14px 0 0; flex: 1; font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rep-plans-action { margin-top: 22px; }
+[data-rep-skin] .rep-plans-current { margin: 0; font-size: 18px; font-weight: 600; }
+[data-rep-skin] .rep-plans-note { margin: 0 0 12px; font-size: 18px; color: #5f5a52; }
+[data-rep-skin] .rep-plans-error { margin: 20px 0 0; font-size: 18px; color: #08060f; font-weight: 600; }
+[data-rep-skin] .rep-plans-foot { margin: 28px 0 0; font-size: 18px; color: #5f5a52; }
+@media (max-width: 860px) {
+  [data-rep-skin] .rep-plans-grid { grid-template-columns: minmax(0, 1fr); }
+}

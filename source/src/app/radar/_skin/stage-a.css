@@ -1,0 +1,309 @@
+/*
+ * Stage A screens (Overview, Measure, Decide) in the frozen v16 look
+ * (founder, 2026-11-13). One stylesheet for Shopify, Stripe and WooCommerce.
+ * Every class carries the s16- prefix so nothing here can fight the older
+ * skin. Geist for words and numbers; no green, gradients, pills, italics.
+ */
+.s16 {
+  --s16-line: #e4e7ec; --s16-line2: #f0f2f5; --s16-ink: #101828; --s16-ink2: #344054; --s16-mute: #667085;
+  --s16-faint: #98a2b3; --s16-track: #f2f4f7; --s16-p1: #5b00b0; --s16-p2: #7a00e6; --s16-p3: #a55bf0;
+  --s16-p4: #cda6f7; --s16-p0: #f4ecfd; --s16-red: #d92d20; --s16-redbg: #fef3f2; --s16-redln: #fecdca;
+  font-family: var(--rep-sans, "Geist"), "Geist", "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px; line-height: 1.45; color: var(--s16-ink); font-variant-numeric: tabular-nums;
+}
+.s16 *, .s16 *::before, .s16 *::after { box-sizing: border-box; }
+.s16 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.s16 svg.s16-i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.s16 svg text { font-family: var(--rep-sans, "Geist"), "Geist", sans-serif; font-size: 12px; fill: var(--s16-mute); }
+
+.s16-range { display: flex; justify-content: flex-end; margin: -4px 0 14px; }
+.s16-range span { border: 1px solid var(--s16-line); border-radius: 8px; background: #fff; padding: 7px 12px; font-size: 14px; color: var(--s16-mute); }
+.s16-range b { color: var(--s16-ink); font-weight: 500; margin-right: 10px; }
+
+.s16-brief { display: flex; align-items: center; gap: 12px; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 15px; background: #fff; border: 1px solid var(--s16-line); }
+.s16-brief.is-red { background: var(--s16-redbg); border-color: var(--s16-redln); }
+.s16-brief svg.s16-i { width: 20px; height: 20px; color: var(--s16-p2); }
+.s16-brief.is-red svg.s16-i { color: var(--s16-red); }
+.s16-brief .s16-tx { flex: 1; }
+.s16-brief .s16-tx b { font-weight: 600; }
+.s16-acts { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
+
+.s16-pri { display: inline-block; background: var(--s16-p2); color: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 500; font-size: 14px; white-space: nowrap; text-decoration: none; }
+.s16-sec { display: inline-block; border: 1px solid var(--s16-line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 500; font-size: 14px; white-space: nowrap; color: var(--s16-ink); text-decoration: none; }
+.s16-act { display: inline-block; border: 1px solid var(--s16-line); background: #fff; color: var(--s16-ink); border-radius: 8px; padding: 5px 14px; font-size: 13px; font-weight: 500; text-decoration: none; }
+.s16-act:hover, .s16-sec:hover { border-color: var(--s16-p3); }
+.s16-pri:focus-visible, .s16-sec:focus-visible, .s16-act:focus-visible, .s16-tg button:focus-visible, .s16 tbody tr:focus-visible { outline: 2px solid var(--s16-p4); outline-offset: 1px; }
+
+.s16-hero { background: #fff; border: 1px solid var(--s16-line); border-radius: 12px; display: grid; grid-template-columns: 1fr 1.35fr .95fr; gap: 36px; padding: 28px 32px 26px; margin-bottom: 16px; }
+.s16-lab { font-size: 13px; color: var(--s16-mute); display: flex; align-items: center; gap: 8px; }
+.s16-lab i { width: 8px; height: 8px; border-radius: 50%; background: var(--s16-p2); }
+.s16-big { font: 600 48px/1 var(--rep-sans, "Geist"), "Geist", sans-serif; letter-spacing: -.03em; margin: 14px 0 2px; }
+.s16-brush { width: 240px; height: 20px; display: block; margin-left: -4px; }
+.s16-heros { display: flex; gap: 22px; margin-top: 16px; font-size: 14px; flex-wrap: wrap; }
+.s16-heros b { display: block; font-size: 18px; font-weight: 600; }
+.s16-heros span { color: var(--s16-mute); }
+.s16-flow { display: grid; gap: 14px; align-content: center; }
+.s16-flow .s16-h { display: flex; justify-content: space-between; font-size: 14px; color: var(--s16-mute); margin-bottom: 6px; }
+.s16-flow .s16-h b { color: var(--s16-ink); font-weight: 600; }
+
+.s16-lead { background: #fff; border: 1px solid var(--s16-line); border-radius: 12px; padding: 24px 28px 22px; margin-bottom: 16px; }
+.s16-lead .s16-big { margin-top: 12px; }
+.s16-lsub { font-size: 16px; margin-top: 12px; }
+.s16-fsplit { display: flex; gap: 3px; height: 14px; margin: 16px 0 8px; max-width: 520px; }
+.s16-fsplit i { border-radius: 4px; display: block; }
+.s16-row3 { display: flex; justify-content: space-between; max-width: 520px; font-size: 14px; color: var(--s16-mute); }
+
+.s16-secbox { background: #fff; border: 1px solid var(--s16-line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.s16-sech { margin-bottom: 12px; position: relative; }
+
+.s16-st { font-weight: 600; font-size: 15px; }
+.s16-ss { font-size: 13px; color: var(--s16-mute); }
+.s16-kgrid { display: grid; gap: 12px; }
+.s16-k { background: #f9fafb; border: 1px solid var(--s16-line2); border-radius: 10px; padding: 14px 16px; }
+.s16-kh { font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+.s16-kl { font-size: 13px; color: var(--s16-mute); }
+.s16-kv { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 1px 0 8px; }
+.s16-kv:last-child { margin-bottom: 0; }
+.s16-kv.is-red, .s16-red { color: var(--s16-red); }
+.s16-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.s16-pair > div + div { border-left: 1px solid var(--s16-line); padding-left: 16px; }
+.s16-note { font-size: 13px; color: var(--s16-mute); margin-top: 4px; }
+.s16-kmini { display: block; width: 100%; height: 26px; margin-top: 10px; }
+.s16-gauge { display: block; width: 100%; max-width: 190px; margin: 2px auto 6px; }
+
+.s16-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.s16-card { background: #fff; border: 1px solid var(--s16-line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; container-type: inline-size; }
+.s16-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--s16-line); }
+.s16-ct { font-weight: 600; }
+.s16-cb { padding: 18px 20px; }
+.s16-tg { display: flex; background: var(--s16-track); border-radius: 8px; padding: 3px; flex: none; }
+.s16-tg button { padding: 4px 10px; font-size: 13px; color: var(--s16-mute); border-radius: 6px; }
+.s16-tg button[aria-pressed="true"] { background: #fff; color: var(--s16-ink); box-shadow: 0 0 0 1px var(--s16-line); }
+.s16-split { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 24px; align-items: center; }
+@container (max-width: 560px) { .s16-split { grid-template-columns: minmax(0, 1fr); } }
+.s16-donut { width: 100%; max-width: 200px; height: auto; justify-self: center; }
+
+.s16-br { display: grid; gap: 16px; }
+.s16-br .s16-h, .s16-wr .s16-h { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+.s16-br .s16-h span:first-child { display: flex; gap: 8px; }
+.s16-br .s16-h em { font-style: normal; color: var(--s16-mute); border-left: 1px solid var(--s16-line); padding-left: 8px; }
+.s16-t { height: 6px; background: var(--s16-track); border-radius: 3px; position: relative; }
+.s16-t i { display: block; height: 6px; border-radius: 3px; }
+.s16-wr { display: grid; gap: 14px; }
+.s16-wr .s16-h span:last-child { color: var(--s16-mute); }
+.s16-wr .s16-h b { margin-right: 6px; }
+.s16-wr .s16-t { height: 8px; border-radius: 4px; }
+.s16-wr .s16-t i { height: 8px; border-radius: 4px; background: var(--s16-p2); }
+.s16-wr .s16-t em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--s16-ink); }
+
+.s16-stack { display: flex; height: 28px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 6px 0 18px; }
+.s16-stack i { display: block; }
+.s16-leg { display: grid; gap: 10px; }
+.s16-leg > div { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; font-size: 14px; }
+.s16-sw { width: 12px; height: 12px; border-radius: 3px; display: block; }
+.s16-leg .s16-c { color: var(--s16-mute); text-align: right; min-width: 40px; }
+.s16-leg .s16-v { font-weight: 600; text-align: right; min-width: 92px; }
+.s16-insight { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--s16-line2); font-size: 13px; color: var(--s16-ink2); }
+.s16-insight b { color: var(--s16-ink); }
+
+.s16 table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.s16 th { text-align: left; font-weight: 500; color: var(--s16-mute); font-size: 13px; padding: 10px 14px; background: #f9fafb; border-bottom: 1px solid var(--s16-line); white-space: nowrap; }
+.s16 td { padding: 12px 14px; border-bottom: 1px solid var(--s16-line2); white-space: nowrap; }
+/* The app's content column is 48px narrower than v16's (shell gutter), and
+   live data runs longer than v16's sample ("Cancelled or refunded"), so the
+   reason may wrap rather than push the last columns past the card at 1440. */
+.s16 td.s16-wrap { white-space: normal; min-width: 6.5em; }
+.s16 tr:last-child td { border-bottom: 0; }
+.s16 td.s16-n, .s16 th.s16-n { text-align: right; }
+.s16 td.s16-urg { box-shadow: inset 3px 0 0 var(--s16-red); }
+.s16 tr.s16-tot td { border-top: 1px solid var(--s16-line); background: #f9fafb; }
+.s16 tbody tr.s16-click { cursor: pointer; }
+.s16 tbody tr.s16-click:hover td { background: #fcfcfd; }
+.s16 tr.s16-sel td { background: var(--s16-p0); }
+.s16-scroll { overflow-x: auto; }
+.s16-net { display: inline-flex; align-items: center; gap: 10px; }
+.s16-logo { width: 34px; height: 22px; border: 1px solid var(--s16-line); border-radius: 4px; display: grid; place-items: center; background: #fff; }
+.s16-cd { display: inline-flex; align-items: center; gap: 10px; }
+.s16-cd .s16-t { width: 56px; height: 4px; overflow: hidden; }
+.s16-cd .s16-t i { height: 4px; background: var(--s16-faint); }
+.s16-cd.is-red { color: var(--s16-red); font-weight: 500; }
+.s16-cd.is-red .s16-t i { background: var(--s16-red); }
+.s16-mini { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.s16-mini .s16-t { width: 44px; height: 4px; }
+.s16-mini .s16-t i { height: 4px; background: var(--s16-p2); }
+.s16-foot { padding: 10px 20px; text-align: center; font-size: 13px; color: var(--s16-mute); border-top: 1px solid var(--s16-line); }
+.s16-foot { display: flex; justify-content: center; align-items: center; gap: 16px; flex-wrap: wrap; }
+.s16-more { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--s16-p2); cursor: pointer; }
+.s16-more:hover { text-decoration: underline; }
+.s16-more:focus-visible { outline: 2px solid var(--s16-p4); outline-offset: 2px; border-radius: 4px; }
+.s16-empty { padding: 40px 20px; text-align: center; color: var(--s16-mute); font-size: 14px; }
+
+.s16-dec { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+/* Decide's table sits in the left 1.55fr: its headers wrap ("Average" over
+   "chance") so six columns fit beside the detail at 1440. */
+.s16-dec th { white-space: normal; vertical-align: bottom; }
+.s16-dec th, .s16-dec td { padding-left: 10px; padding-right: 10px; }
+.s16-dleft { font-size: 13px; color: var(--s16-mute); white-space: nowrap; }
+.s16-dleft.is-red, .s16-late { color: var(--s16-red); font-weight: 600; }
+.s16-dl { display: grid; grid-template-columns: 1fr 1fr; }
+.s16-dl > div { padding: 12px 20px; border-bottom: 1px solid var(--s16-line2); }
+.s16-dl > div:nth-child(odd) { border-right: 1px solid var(--s16-line2); }
+.s16-dl .s16-v { font-weight: 600; font-size: 16px; margin-top: 2px; }
+.s16-tl { display: grid; grid-template-columns: repeat(3, 1fr); padding: 16px 20px; gap: 8px; border-top: 1px solid var(--s16-line); list-style: none; margin: 0; }
+.s16-tl li { border-top: 3px solid var(--s16-line); padding-top: 8px; font-size: 13px; }
+.s16-tl li.is-done { border-color: var(--s16-p2); }
+.s16-tl li.is-missed { border-color: var(--s16-red); }
+.s16-tl b { display: block; font-weight: 600; font-size: 14px; }
+.s16-tl span { color: var(--s16-mute); }
+.s16-ev { list-style: none; margin: 0; padding: 6px 20px 14px; }
+.s16-ev li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--s16-line2); font-size: 14px; }
+.s16-ev li:last-child { border: 0; }
+.s16-found { color: var(--s16-p2); font-weight: 500; }
+.s16-btns { display: flex; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--s16-line); flex-wrap: wrap; }
+
+/* A narrow card (a phone) cannot hold six or seven columns, and a table that
+   scrolls sideways reads as cut off at the card edge. Under 560px each row
+   becomes a block: the amount and its action on the first line, the rest
+   wrapping below. The header is hidden; every cell names itself ("Fraud",
+   "Visa", "Jul 2 · 3 days left"). The recommendation repeats the action
+   button, so it is dropped. */
+@container (max-width: 560px) {
+  .s16 table.s16-stack-sm, .s16 table.s16-stack-sm tbody { display: block; }
+  .s16 table.s16-stack-sm thead, .s16 table.s16-stack-sm td.s16-c-rec { display: none; }
+  .s16 table.s16-stack-sm tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-bottom: 1px solid var(--s16-line2); }
+  .s16 table.s16-stack-sm tr:last-child { border-bottom: 0; }
+  .s16 table.s16-stack-sm td { display: block; padding: 0; border: 0; min-width: 0; white-space: nowrap; text-align: left; }
+  .s16 table.s16-stack-sm td.s16-c-amt { flex: 1 0 auto; font-size: 16px; }
+  .s16 table.s16-stack-sm td.s16-c-act { order: 1; margin-left: auto; text-align: right; }
+  /* Ends the first line after the action, so the details start below it. */
+  .s16 table.s16-stack-sm tr::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  .s16 table.s16-stack-sm td:not(.s16-c-amt):not(.s16-c-act) { order: 2; font-size: 13px; }
+  .s16 table.s16-stack-sm td.s16-urg { box-shadow: none; }
+  .s16 table.s16-stack-sm tr:has(td.s16-urg) { box-shadow: inset 3px 0 0 var(--s16-red); }
+  /* A stacked row is one block: the selected row is tinted as a whole, not
+     behind each fragment (Stripe check 5, m7), and each figure names itself. */
+  .s16 table.s16-stack-sm tr.s16-sel { background: var(--s16-p0); }
+  .s16 table.s16-stack-sm tr.s16-sel td { background: transparent; }
+  .s16 table.s16-stack-sm td[data-label]::before { content: attr(data-label) " "; color: var(--s16-mute); }
+}
+
+/* Measure's small tables sit in half-width cards (about 540px at 1440, where
+   they fit as tables), so they stack only on a phone-width card: the name on
+   its own line, then each figure after its column label. The bank share bar
+   is dropped; the share is a figure. */
+@container (max-width: 480px) {
+  .s16 table.s16-stack-lab, .s16 table.s16-stack-lab tbody { display: block; }
+  .s16 table.s16-stack-lab thead, .s16 table.s16-stack-lab td.s16-c-bar { display: none; }
+  .s16 table.s16-stack-lab tr { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-bottom: 1px solid var(--s16-line2); }
+  .s16 table.s16-stack-lab tr:last-child { border-bottom: 0; }
+  .s16 table.s16-stack-lab td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; font-size: 13px; }
+  .s16 table.s16-stack-lab td:first-child { flex: 1 0 100%; font-size: 14px; font-weight: 500; }
+  .s16 table.s16-stack-lab td[data-label]::before { content: attr(data-label) " "; color: var(--s16-mute); }
+}
+
+@media (max-width: 760px) {
+  .s16-hero { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 20px; }
+  .s16-kgrid { grid-template-columns: minmax(0, 1fr) !important; }
+  .s16-row2, .s16-dec, .s16-split { grid-template-columns: minmax(0, 1fr); }
+  .s16-brief { flex-wrap: wrap; }
+  .s16-card { overflow-x: auto; }
+  .s16-big { font-size: 40px; }
+}
+
+/* The old skin sets every heading in the serif and every .rr-btn-purple on
+   ink; v16 sets headings in Geist and the main action in purple. */
+[data-rep-skin] .s16 h2, [data-rep-skin] .s16 h3, [data-rep-skin] .s16 h4 { font-family: var(--rep-sans, "Geist"), "Geist", sans-serif; }
+[data-rep-skin] .s16 a.s16-pri, [data-rep-skin] .s16 a.s16-pri.rr-btn-purple { display: inline-block; background: var(--s16-p2); color: #fff; border: 0; min-height: 0; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.s16-kmini { display: block; width: 100%; height: 26px; margin-top: 10px; }
+
+/* Fight (v16, frozen 2026-11-13): the at-stake card, the meter over what the
+   bank looks for, and the five steps. Values are v16's. */
+.s16-flead { padding: 22px 24px 18px; border-bottom: 1px solid var(--s16-line); }
+.s16-flead .s16-big { margin: 12px 0 2px; }
+.s16-meter { display: flex; gap: 6px; margin: 14px 0 6px; max-width: 360px; }
+.s16-meter i { flex: 1; height: 10px; border-radius: 4px; background: #e4e7ec; }
+.s16-meter i.is-on { background: var(--s16-p2); }
+.s16-mlab { font-size: 14px; color: var(--s16-mute); }
+.s16-mlab b { color: var(--s16-ink); font-weight: 600; }
+.s16-prog { display: flex; justify-content: space-between; padding: 14px 28px 0; font-size: 13px; color: var(--s16-mute); }
+.s16-fw { padding: 12px 28px 28px; min-height: 480px; display: flex; flex-direction: column; max-width: 660px; }
+.s16-bk { align-self: flex-start; font-size: 14px; color: var(--s16-mute); padding: 4px 0; margin-bottom: 12px; min-height: 28px; background: none; border: 0; cursor: pointer; }
+.s16-bk:hover { color: var(--s16-ink); }
+.s16-fbody { flex: 1; animation: s16-up .4s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes s16-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .s16-fbody { animation: none; } }
+.s16-fbig { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin: 0 0 20px; }
+.s16-frow { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; padding: 12px 0; border-top: 1px solid var(--s16-line); border-bottom: 1px solid var(--s16-line); }
+.s16-frow b { font-weight: 600; }
+.s16-plain { font-size: 16px; color: var(--s16-ink2); margin: 16px 0 0; line-height: 1.5; }
+.s16-plain0 { font-size: 16px; color: var(--s16-ink2); margin: 0 0 16px; line-height: 1.5; }
+.s16-tl2 { list-style: none; margin: 0; padding: 0; }
+.s16-tl2 li { display: flex; gap: 12px; align-items: center; font-size: 17px; padding: 11px 0; border-top: 1px solid var(--s16-line); }
+.s16-tl2 li:last-child { border-bottom: 1px solid var(--s16-line); }
+.s16-tk { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--s16-p2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.s16-qn { font-size: 14px; color: var(--s16-mute); margin-bottom: 8px; }
+.s16-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 16px; }
+.s16-yn button { font: 600 22px/1 var(--rep-sans, "Geist"), "Geist", sans-serif; padding: 24px 0; border: 1px solid var(--s16-line); border-radius: 10px; background: #fff; color: var(--s16-ink); cursor: pointer; transition: border-color .2s, background .2s; }
+.s16-yn button:hover { border-color: var(--s16-p3); }
+.s16-yn button.is-on { border: 2px solid var(--s16-p2); color: var(--s16-p2); background: var(--s16-p0); }
+.s16-yn button:focus-visible, .s16-bk:focus-visible { outline: 2px solid var(--s16-p4); outline-offset: 1px; }
+.s16-fnav { display: grid; gap: 10px; margin-top: 24px; }
+.s16-wide { display: block; width: 100%; text-align: center; padding: 12px 14px; font-size: 15px; border: 0; cursor: pointer; }
+.s16-sec.s16-wide { border: 1px solid var(--s16-line); }
+.s16-pri.s16-wide:disabled { opacity: .5; cursor: default; }
+.s16-sent .s16-dotb { width: 44px; height: 44px; border-radius: 50%; background: var(--s16-p2); margin: 4px 0 16px; }
+.s16-sent .s16-fbig { margin-bottom: 4px; }
+.s16-sent .s16-brush { margin-bottom: 16px; }
+.s16-panel { margin-top: 16px; }
+.s16-evh { border-top: 1px solid var(--s16-line); }
+.s16-mutev { color: var(--s16-mute); }
+@media (max-width: 760px) {
+  .s16-prog { padding: 14px 16px 0; }
+  .s16-fw { padding: 12px 16px 20px; min-height: 0; }
+  .s16-yn button { padding: 18px 0; }
+  .s16-flead { padding: 18px 16px 16px; }
+}
+
+/* Fight's step buttons are <button>s: `.s16 button` resets backgrounds, and
+   outranks a lone `.s16-pri`, which left Start/Next/Send as bare text. */
+.s16 button.s16-pri { background: var(--s16-p2); color: #fff; }
+.s16 button.s16-sec { background: #fff; }
+/* The skin's `a.s16-pri` size outranks .s16-wide: Fight's "Fight next" link is a full-width step button. */
+[data-rep-skin] .s16 a.s16-pri.s16-wide { display: block; padding: 12px 14px; font-size: 15px; text-align: center; }
+
+/* Fight step 4 (v16): Send sits under the line; Go back is plain words, never a filled button. */
+.s16 button.s16-gap { margin-top: 16px; }
+.s16 button.s16-textlink { display: block; margin: 12px auto 0; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 15px; font-weight: 500; color: var(--s16-ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.s16 button.s16-textlink:focus-visible { outline: 2px solid var(--s16-p4); outline-offset: 2px; }
+.s16-panel .s16-plain:first-child { margin-top: 0; }
+
+/* The state screens (sign-in, loading, error, empty), v16 values: the v16
+   ground, one white card, the 28px Geist title closed by the purple Dot, the
+   words in v16 grey, the main action in purple. One rule set for all three
+   apps (_skin/StateScreen.tsx). */
+/* The v16 ground runs to the foot of the window under any height of lockup strip. */
+[data-rep-skin] .rep-solo:has(.s16-state) { background: #f6f7f9; min-height: 100dvh; }
+.s16-state { background: #f6f7f9; padding: 32px var(--rr-gutter-x, 32px) 56px; }
+.s16-statecard { background: #fff; border: 1px solid var(--s16-line); border-radius: 12px; padding: 28px 32px 26px; max-width: 640px; }
+[data-rep-skin] .s16 h1.s16-stateh { font: 600 28px/1.2 var(--rep-sans, "Geist"), "Geist", sans-serif; letter-spacing: -.02em; color: var(--s16-ink); margin: 0; padding: 0; border: 0; }
+[data-rep-skin] .s16 h1.s16-stateh::after { content: ""; display: inline-block; width: .2em; height: .2em; margin-left: .07em; border-radius: 50%; background: var(--s16-p2); }
+.s16-statebody { margin-top: 12px; }
+[data-rep-skin] .s16-statebody p { font-size: 16px; line-height: 1.5; color: var(--s16-ink2); margin: 0 0 12px; max-width: 36em; }
+[data-rep-skin] .s16-statebody p:last-child { margin-bottom: 0; }
+[data-rep-skin] .s16-statebody p.s16-mutev { color: var(--s16-mute); }
+[data-rep-skin] .s16-statebody a, [data-rep-skin] .s16-statelinks a { color: var(--s16-ink); text-decoration: underline; text-underline-offset: 3px; }
+.s16-stateacts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
+.s16-statelinks { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 15px; }
+@media (max-width: 760px) {
+  .s16-state { padding: 20px 16px 40px; }
+  .s16-statecard { padding: 20px; }
+  [data-rep-skin] .s16 h1.s16-stateh { font-size: 24px; }
+}
+
+/* Marlo's ⓘ on a card header (WooCommerce only, Marlo Stage 0). Flat: no
+   border or fill, the brand purple, a 32px tap target. */
+.s16 .s16-info { margin-left: auto; margin-top: -6px; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--s16-p2); cursor: pointer; }
+.s16 .s16-info svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.s16 .s16-info:focus-visible { outline: 2px solid var(--s16-p2); outline-offset: 2px; }
+.s16 .s16-sech > .s16-info { position: absolute; top: -6px; right: 0; margin: 0; }
+.s16 .s16-ch > .s16-info + * { margin-left: 0; }

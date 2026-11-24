@@ -1,0 +1,160 @@
+/* Marlo in the WooCommerce app (Stage 2; rulings 24 and 29). Only the
+   WooCommerce app loads this sheet: the plugin build (CSS_SOURCES) and
+   /radar/woo-fixture. radar/layout.tsx, which Shopify and Stripe share, does
+   not (review finding 6).
+
+   The face's own sheet (src/components/chatbot/marlo.module.css) reads the
+   site's spring, which WP admin does not have. These are the site's values
+   (globals.css: --motion-level 1, so 360ms + 220ms; under reduced motion
+   --motion-level 0, so 360ms), checked by scripts/woo/build-plugin.test.ts.
+   They are set on Marlo's own elements only, so nothing else inherits them. */
+.marlo-launch,
+.marlo-panel {
+  --spring-easing: linear(
+    0, 0.009, 0.035 3%, 0.082, 0.155, 0.255, 0.385, 0.546, 0.722 38%,
+    0.892, 1.022 49%, 1.044 52%, 1.05 55%, 1.04 60%, 1.018 64%,
+    0.994 68%, 0.977 72%, 0.97 76%, 0.974 80%, 0.985 85%, 0.997 90%,
+    1.003 94%, 1.002 97%, 1
+  );
+  --dur-spring: 580ms;
+  --marlo-ink: #08060f;
+  --marlo-purple: #7a00e6;
+  --marlo-glass: rgba(242, 239, 232, 0.88);
+}
+@media (prefers-reduced-motion: reduce) {
+  .marlo-launch,
+  .marlo-panel {
+    --dur-spring: 360ms;
+  }
+}
+
+/* The figure being explained stays in view, outlined. The panel hangs just
+   below it from a zero-height anchor, so nothing on the screen moves. */
+.marlo-anchor { position: relative; height: 0; z-index: 30; }
+.s16-card > .marlo-anchor { position: static; }
+.s16-card:has(> .marlo-anchor) { position: relative; overflow: visible; z-index: 30; outline: 2px solid #7a00e6; outline-offset: 2px; }
+.s16-brief:has(+ .marlo-anchor) { outline: 2px solid #7a00e6; outline-offset: 2px; }
+
+/* The panel: see-through cream at 88% with a 10px blur, no border or shadow,
+   only as tall as its text, which scrolls inside it. */
+.marlo-panel {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 440px);
+  border-radius: 12px;
+  background: var(--marlo-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--marlo-ink);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: left;
+}
+.s16-card > .marlo-anchor > .marlo-panel { top: calc(100% + 8px); }
+/* Ruling 24 asks for the 10px blur; skin.css removes every backdrop-filter
+   with !important, so the panel alone is let through. */
+[data-rep-skin] .marlo-panel {
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
+}
+/* The rise animations fill "both", which leaves each risen block a stacking
+   context: a panel opened in one is painted under the blocks after it. The
+   block holding an open panel is lifted above its siblings while it is open. */
+[data-rep-skin] .rr-head:has(.marlo-anchor),
+[data-rep-skin] .rr-main > :has(.marlo-anchor),
+[data-rep-skin] :is(.rep-figs, .rep-overgrid, .rr-listcol, .rr-detail):has(.marlo-anchor) {
+  position: relative;
+  z-index: 31;
+}
+.marlo-panel[data-at="launcher"] {
+  position: fixed;
+  top: auto;
+  left: auto;
+  right: 24px;
+  bottom: 84px;
+  width: min(400px, calc(100vw - 48px));
+  z-index: 9990;
+}
+
+.marlo-ph { display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px 0 8px; flex: none; }
+.marlo-ph .marlo-scene svg { display: block; width: 120px; height: auto; }
+.marlo-ph b { flex: 1; align-self: center; font-size: 18px; font-weight: 600; }
+.marlo-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--marlo-ink);
+  cursor: pointer;
+}
+.marlo-x svg { display: block; }
+
+.marlo-pb { overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.marlo-pb p { margin: 0; }
+.marlo-pb .marlo-intro { font-weight: 600; }
+.marlo-pb .marlo-card { display: flex; flex-direction: column; gap: 10px; }
+.marlo-pb .marlo-working { color: #3d3a47; }
+.marlo-pb [data-slot] { font-weight: 600; }
+.marlo-pb [data-urgent] [data-slot] { color: var(--s16-red, #d92d20); }
+
+.marlo-btn {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--marlo-purple);
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.marlo-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--marlo-purple); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* The "Don't open by itself" switch, at the foot. */
+.marlo-pf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px 12px; flex: none; }
+.marlo-sw { position: relative; width: 46px; height: 26px; flex: none; padding: 0; border: 2px solid var(--marlo-ink); border-radius: 5px; background: #fff; cursor: pointer; }
+.marlo-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 3px; background: var(--marlo-ink); }
+.marlo-sw[aria-checked="true"] { border-color: var(--marlo-purple); background: var(--marlo-purple); }
+.marlo-sw[aria-checked="true"]::after { left: 23px; background: #fff; }
+
+/* What a screen reader hears when Marlo speaks first: read, not shown. */
+.marlo-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Marlo at rest: the 48px face in the corner. */
+.marlo-launch {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9990;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.marlo-launch svg { display: block; }
+/* "Step aside" (fix 10): tucked half off the corner for the rest of the
+   visit. The whole 48px button stays tappable; a tap brings him back. */
+.marlo-launch[data-aside] { transform: translateX(50%); }
+@media (prefers-reduced-motion: no-preference) {
+  .marlo-launch { transition: transform var(--dur-spring) var(--spring-easing); }
+}
+.marlo-aside { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--marlo-ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+.marlo-x:focus-visible, .marlo-aside:focus-visible, .marlo-sw:focus-visible, .marlo-btn:focus-visible, .marlo-link:focus-visible, .marlo-launch:focus-visible {
+  outline: 2px solid var(--marlo-purple);
+  outline-offset: 2px;
+}

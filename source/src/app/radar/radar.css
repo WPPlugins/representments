@@ -1,0 +1,1336 @@
+/* Predispute embedded app — segment stylesheet.
+   Warm light dashboard language, ported from the approved demos in
+   public/predispute-demo/*.html (the exact target look). The app renders
+   inside Shopify admin and the Stripe dashboard, so it stays calm and
+   native: flat warm ground, no dark marketing surface, no purple viewport
+   frame. Type is the brand's two faces only (Build B, 2026-11-15): Geist for
+   words and figures, Newsreader for the wordmark; Electric Purple accent + the four pillar hues,
+   the "p." monogram whose dot is the status light.
+
+   The segment renders its own document (own <html>/<body>), so it carries its
+   own Tailwind entry; the public site's globals.css is deliberately NOT
+   imported. */
+@import "tailwindcss";
+
+
+@theme {
+  --color-pd-ground:  #F4F3EF;
+  --color-pd-card:    #FFFFFF;
+  --color-pd-card-2:  #FBFAF8;
+  --color-pd-ink:     #14131A;
+  --color-pd-soft:    #5A5866;
+  /* Darkened from #94919F, 2026-08-28. Measured 3.08:1 on white, 2.66 on the
+     card tint and 2.78 on the page ground — under the 4.5 needed at body size,
+     everywhere it was used, which is every label and sub-caption on all five
+     screens. #666372 is the least change that clears 4.5 against all three
+     (5.85 / 5.03 / 5.26), so the hierarchy shifts as little as it can while
+     the text becomes readable on a projector. One line to revert. */
+  --color-pd-faint:   #666372;
+  --color-pd-purple:  #7A00E6;
+  --color-pd-ratio:   #0057E6;
+  --color-pd-dispute: #7A00E6;
+  --color-pd-fraud:   #E6003D;
+  --color-pd-outcome: #00A05A;
+  --color-pd-amber:   #B26A00;
+  --color-pd-rule:      #ECEAE4;
+  --color-pd-rule-soft: #F0EEE9;
+}
+
+:root {
+  --pd-display: "Newsreader", Georgia, serif;
+  --pd-text: "Geist", "Helvetica Neue", sans-serif;
+  --pd-data: "Geist", "Helvetica Neue", sans-serif;
+  /* Functional accent + soft tints (demo palette). Purple/blue at full
+     strength are fills/borders/dots only — never small text (WCAG). */
+  --pd-warn: #E68A00;
+  --pd-ratio-tint:   #E4EDFF;
+  --pd-purple-tint:  #F1E6FF;
+  --pd-fraud-tint:   #FFE6EC;
+  --pd-outcome-tint: #E0F5EC;
+  --pd-warn-tint:    #FFF0DC;
+  --pd-rule-2: #E4E1DA;
+  --pd-r-lg: 22px; --pd-r-md: 16px; --pd-r-sm: 11px; --pd-pill: 900px;
+  /* Three-layer elevation: contact hairline, ambient, and a long soft throw.
+     The inset top light is applied on the card surfaces themselves. */
+  --pd-shadow:
+    0 1px 1.5px rgba(20,19,26,.045),
+    0 6px 14px -6px rgba(20,19,26,.05),
+    0 26px 52px -26px rgba(20,19,26,.13);
+  --pd-shadow-lift:
+    0 1px 2px rgba(20,19,26,.05),
+    0 10px 22px -8px rgba(20,19,26,.08),
+    0 36px 68px -28px rgba(20,19,26,.2);
+  --pd-inset-light: inset 0 1px 0 rgba(255,255,255,.85);
+  /* Fine photographic grain (SVG turbulence), laid over the ground at very
+     low opacity so the paper reads as material rather than flat colour. */
+  --pd-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>");
+
+  /* Fluid display + figure scale. The `vw` term tracks the iframe width when
+     embedded (the radar segment owns its own document, so 1vw = 1% of the
+     Shopify content iframe), and the clamp floors keep every headline and
+     numeral above the AA-legible size at 375px. Figures stay tabular-nums via
+     .rr-num / .rr-stat-v. See BUILD-CRITERIA C16.
+     Sizing discipline: the display serif appears at exactly three sizes —
+     page title, hero figure, card title — and the card-title size is capped
+     at 18px so the serif never overwhelms a small data card. */
+  --rr-fs-hero:   clamp(1.45rem, 1.02rem + 1.7vw,  1.95rem);  /* page title  23.2 → 31 */
+  --rr-fs-dhead:  clamp(1.3rem,  1.02rem + 1.2vw,  1.7rem);   /* detail h1   20.8 → 27 */
+  --rr-fs-vb:     clamp(1.3rem,  1.08rem + 1vw,    1.6rem);   /* verdict     20.8 → 25.6 */
+  --rr-fs-figure: clamp(1.9rem,  1.5rem + 1.7vw,   2.75rem);  /* hero figure 30.4 → 44 */
+  --rr-fs-stat:   clamp(1.25rem, 1.08rem + 0.7vw,  1.6rem);   /* stat value  20 → 25.6 */
+  --rr-fs-h2:     clamp(1.05rem, 0.96rem + 0.4vw,  1.2rem);   /* card h2     16.8 → 19.2 */
+  --rr-fs-h3:     clamp(0.98rem, 0.92rem + 0.3vw,  1.125rem); /* card h3     15.7 → 18 */
+
+  /* Fluid spacing scale — one vertical rhythm across the mid band instead of a
+     single hard relax below 960px. Gutters and card padding breathe with width;
+     section gaps unify the ad-hoc margin/gap literals. */
+  --rr-gutter-x:  clamp(18px, 0.9rem + 1.7vw, 40px); /* main horizontal pad  18 → 40 */
+  --rr-gutter-y:  clamp(20px, 1.1rem + 1.1vw, 34px); /* main vertical pad    20 → 34 */
+  --rr-gap:       clamp(14px, 0.7rem + 0.7vw, 18px); /* grid / bento gap     14 → 18 */
+  --rr-cardpad:   clamp(18px, 1rem + 0.6vw,   24px); /* panel padding        18 → 24 */
+  --rr-vrhythm:   clamp(16px, 0.85rem + 0.8vw, 22px);/* section stack rhythm 16 → 22 */
+  --rr-rise: 14px; /* motion travel; zeroed under reduced-motion + on mobile */
+  /* The frame. Every shell variant reads these, so the nav can never drift
+     between screens. Breakpoints below change the variables, nothing else. */
+  --rr-nav: 248px;
+  --rr-rail: 340px;
+  --rr-list: 340px;
+}
+
+.rr-app {
+  /* The document's own faces (next/font variables set on this body), so
+     anything outside the skin wrapper, Shopify's s-app-nav included, is Geist. */
+  --pd-display: var(--font-rep-serif, "Newsreader"), "Newsreader", Georgia, serif;
+  --pd-text: var(--font-rep-sans, "Geist"), "Geist", "Helvetica Neue", sans-serif;
+  --pd-data: var(--font-rep-sans, "Geist"), "Geist", "Helvetica Neue", sans-serif;
+  /* Warm paper with a faint violet atmosphere breathing in from the top —
+     the same stage light the marketing site uses, at dashboard restraint. */
+  background: var(--color-pd-ground);
+  color: var(--color-pd-ink);
+  font-family: var(--pd-text);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100dvh;
+  position: relative;
+  /* The shell reads the iframe width off this container, not the viewport, so
+     the column ladder tracks the real embedded content area. Viewport @media
+     serves as the fallback where container queries are unavailable. */
+  container: rr-app / inline-size;
+}
+/* Material grain over the whole surface. Fixed, non-interactive, and faint
+   enough to read as paper tooth rather than noise. */
+.rr-app::before {
+  content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background-image: var(--pd-grain);
+  opacity: .05;
+}
+.rr-app ::selection { background: var(--color-pd-purple); color: #fff; }
+
+/* ---- type primitives ------------------------------------------------- */
+.rr-display {
+  font-family: var(--pd-display);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  color: var(--color-pd-ink);
+}
+.rr-num {
+  font-family: var(--pd-data);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.rr-label {
+  font-family: var(--pd-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-pd-faint);
+  white-space: nowrap;
+}
+.rr-body { font-family: var(--pd-text); color: var(--color-pd-soft); }
+.rr-link {
+  font-family: var(--pd-text); font-weight: 600; font-size: 13px;
+  color: var(--color-pd-purple); text-decoration: none;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--color-pd-purple) 32%, transparent);
+  padding-bottom: 1px; cursor: pointer;
+}
+.rr-link:hover { border-bottom-color: var(--color-pd-purple); }
+.rr-link:focus-visible {
+  outline: 2px solid var(--color-pd-purple); outline-offset: 3px; border-radius: 3px;
+  border-bottom-color: var(--color-pd-purple);
+}
+
+/* ====================================================================
+   APP SHELL — sidebar | main | (optional) right rail. Flat warm ground,
+   native to Shopify admin. No purple frame.
+   ==================================================================== */
+/* ONE frame. The nav and rail widths are variables so every shell variant
+   and every breakpoint reads the same numbers — the nav used to be redeclared
+   per variant and drifted between 248, 216, 220, 204, 196 and 180px, so it
+   moved sideways when you changed page.
+   Rows: header / body / footer. The header and footer span the whole content
+   width, so the freshness pills and the attribution sit in the same place on
+   every screen whether or not that screen has a rail. */
+.rr-shell {
+  display: grid; min-height: 100dvh;
+  grid-template-columns: var(--rr-nav) minmax(0,1fr);
+  grid-template-rows: auto 1fr auto;
+}
+.rr-shell > .rr-side { grid-column: 1; grid-row: 1 / -1; }
+.rr-shell > .rr-head { grid-column: 2 / -1; grid-row: 1; }
+.rr-shell > .rr-main { grid-column: 2; grid-row: 2; }
+.rr-shell > .rr-rail { grid-column: 3; grid-row: 2; }
+.rr-shell > .rr-foot { grid-column: 2 / -1; grid-row: 3; }
+.rr-shell--rail { grid-template-columns: var(--rr-nav) minmax(0,1fr) var(--rr-rail); }
+.rr-shell--detail { grid-template-columns: var(--rr-nav) var(--rr-list) minmax(0,1fr); }
+
+/* The master-detail columns take the same row the single-column main takes,
+   so the shared header sits above both and the footer below both. */
+.rr-shell > .rr-listcol { grid-column: 2; grid-row: 2; }
+.rr-shell > .rr-detail { grid-column: 3; grid-row: 2; }
+
+/* Below the desk on the master-detail screen: the win-rate panels and the
+   fraud checks (Catch, folded into Decide 2026-09-01). One wrapper spanning
+   the content columns, on its own row above the footer. Without it the grid
+   auto-placed these panels one per column — the win-rate stats under the
+   sidebar, the footer above them. */
+.rr-shell--detail { grid-template-rows: auto 1fr auto auto; }
+.rr-shell--detail > .rr-below { grid-column: 2 / -1; grid-row: 3; padding: 0 var(--rr-gutter-x) 8px; min-width: 0; }
+.rr-shell--detail > .rr-foot { grid-row: 4; }
+
+/* THREE FIXED-ISH COLUMNS NEED ROOM THE VIEWPORT MAY NOT HAVE.
+   Nav and list are 248px and 340px, so at 820px the case itself got 232px —
+   narrower than the navigation beside it. Measured there: the case reference
+   wrapped onto two lines, the rationale paragraph rendered 126px wide and 288px
+   tall at roughly three words a line, and every evidence row broke across
+   three. The shell only stacked below 720, which is a phone rule and far too
+   late for this.
+   Between 720 and 1080 the list moves above the case and gives it the full
+   width beside the nav. The list stays visible — it is how you move between
+   disputes — it simply stops competing with the thing it navigates to. */
+@container rr-app (min-width: 721px) and (max-width: 1080px) {
+  .rr-shell--detail { grid-template-columns: var(--rr-nav) minmax(0,1fr); }
+  .rr-shell--detail > .rr-side { grid-column: 1; grid-row: 1 / -1; }
+  .rr-shell--detail > .rr-head,
+  .rr-shell--detail > .rr-listcol,
+  .rr-shell--detail > .rr-detail,
+  .rr-shell--detail > .rr-foot,
+  .rr-shell--detail > .rr-below { grid-column: 2; }
+  /* Bounded, so twelve cases cannot push the one you are reading off the
+     page. This is the same intentional inner scroll the phone layout uses. */
+  .rr-shell--detail > .rr-listcol { max-height: 15rem; overflow-y: auto; }
+}
+
+/* sidebar — the dark instrument rail. Ink with a violet breath at the top,
+   grain, and a light hairline against the paper main column. */
+/* Sticky, not merely tall.
+   The nav column spans the grid's full height, so on a long screen — Decide
+   runs to several thousand pixels — it scrolled away and left the merchant
+   with no navigation and a blank dark column beside the panels. It is now
+   pinned for the height of the viewport. The stacked layouts below reset it
+   to static, where the nav becomes a horizontal strip and has nothing to
+   stick to. */
+.rr-side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow: hidden;
+  background: #16141D;
+  border-right: 1px solid rgba(255,255,255,.06);
+  box-shadow: inset -1px 0 0 rgba(0,0,0,.25), 8px 0 32px -18px rgba(18,10,32,.35);
+  padding: 26px 18px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.rr-side::before { content: ""; position: absolute; inset: 0; background-image: var(--pd-grain); opacity: .05; pointer-events: none; }
+.rr-side > * { position: relative; z-index: 1; }
+.rr-brand { display: flex; align-items: center; gap: 9px; padding: 4px 10px 26px; }
+/* The official wordmark carries the lockup; the monogram is the phone-rung
+   stand-in only (see the responsive tiers). Display lives here, not inline,
+   so the responsive tiers can swap the pair. */
+.rr-brand-mono { display: none; }
+.rr-brand-word { display: block; }
+.rr-navi {
+  display: flex; align-items: center; gap: 13px;
+  padding: 11px 14px; border-radius: 12px;
+  color: #A9A5B6; font-weight: 500; font-size: 14px;
+  cursor: pointer; text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.rr-navi:hover { background: rgba(255,255,255,.055); color: #E8E5EF; }
+.rr-navi.active {
+  background: #FFFFFF; color: var(--color-pd-ink);
+}
+.rr-navi .rr-navi-ic { width: 19px; height: 19px; flex: none; display: block; }
+.rr-navi .rr-navi-ic > svg { width: 100%; height: 100%; display: block; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* The reference rail sits quieter than the four systems. */
+.rr-navsep { height: 1px; background: rgba(255,255,255,.07); margin: 14px 14px 12px; }
+.rr-navi--ref { font-size: 13px; color: #8F8B9E; padding-top: 9px; padding-bottom: 9px; }
+.rr-navi--ref .rr-navi-ic { width: 17px; height: 17px; opacity: .85; }
+/* The active pillar's hue, as a small mark binding nav to system. */
+.rr-navi-hue { width: 6px; height: 6px; border-radius: 50%; margin-left: auto; flex: 0 0 auto; }
+.rr-navi.active .rr-navi-hue + .rr-tier { margin-left: 8px; }
+.rr-tier {
+  margin-left: auto; font-size: 10.5px; font-weight: 700;
+  padding: 2px 8px; border-radius: 900px;
+  background: rgba(150,60,255,.22); color: #C89BFF;
+}
+.rr-navi.active .rr-tier { background: var(--pd-purple-tint); color: var(--color-pd-purple); }
+.rr-sidecard {
+  margin-top: auto; position: relative; overflow: hidden;
+  background: #1B1030;
+  border: 1px solid rgba(255,255,255,.07);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 30px -16px rgba(18,10,32,.5);
+  color: #fff; border-radius: var(--pd-r-md); padding: 18px;
+}
+.rr-sidecard::after { content: ""; position: absolute; inset: 0; background-image: var(--pd-grain); opacity: .06; pointer-events: none; }
+.rr-sidecard > * { position: relative; z-index: 1; }
+.rr-sidecard h4 { font-family: var(--pd-display); font-weight: 500; font-size: 16px; line-height: 1.2; margin-bottom: 6px; }
+.rr-sidecard p { color: #c9c4d8; font-size: 12px; line-height: 1.5; margin-bottom: 13px; }
+.rr-sidecard .rr-btn { padding: 8px 14px; font-size: 12.5px; }
+.rr-sidefoot {
+  margin-top: 16px; padding: 14px 10px 0;
+  border-top: 1px solid rgba(255,255,255,.08);
+  font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+  color: #8F8B9E; white-space: nowrap;
+}
+
+/* main — sizes to content; the document (iframe) owns the single scroll. It is
+   also a container so the bento grids collapse on the real centre-column width
+   (which differs between rail and no-rail screens at the same app width), not
+   on the whole app. */
+.rr-main { padding: 0 var(--rr-gutter-x) var(--rr-gutter-y); min-width: 0; container: rr-main / inline-size; }
+/* A page with no nav beside it (public help): centre the column. */
+.rr-main--solo { max-width: 940px; margin-inline: auto; padding-top: var(--rr-gutter-y); }
+.rr-main--solo .rr-head { padding-inline: 0; padding-top: 0; }
+.rr-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px 20px;
+  padding: var(--rr-gutter-y) var(--rr-gutter-x) clamp(16px, 0.9rem + 0.7vw, 22px);
+  margin-bottom: clamp(18px, 1rem + 0.9vw, 26px);
+  border-bottom: 1px solid var(--color-pd-rule);
+  flex-wrap: wrap;
+}
+/* The freshness and period pills belong beside the title, not stranded on
+   their own line under it once the rail claims width. */
+.rr-head > .min-w-0 { flex: 1 1 min(100%, 22ch); }
+@container rr-main (max-width: 520px) { .rr-head { gap: 12px; } }
+/* The intelligence-system designation above the page title. */
+.rr-intel { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.rr-intel-k {
+  font-family: var(--pd-text); font-size: 10.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--color-pd-soft);
+  white-space: nowrap;
+}
+.rr-hello { font-family: var(--pd-display); font-weight: 500; font-size: var(--rr-fs-hero); letter-spacing: -.02em; line-height: 1.02; }
+.rr-hello em { font-style: normal; color: var(--color-pd-purple); }
+.rr-subtle { color: var(--color-pd-soft); margin-top: 8px; font-size: 15px; max-width: 62ch; }
+.rr-datepill {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--color-pd-card); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-pill); padding: 9px 16px; font-size: 13.5px; color: var(--color-pd-soft);
+  white-space: nowrap;
+}
+
+/* the "p." dot as status light — breathes when live (design-system signature) */
+.rr-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--color-pd-purple); }
+.rr-livedot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--color-pd-purple); }
+.rr-livedot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: var(--color-pd-purple); animation: rr-breathe 2.4s ease-in-out infinite;
+}
+@keyframes rr-breathe { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: 0; transform: scale(2.6); } }
+
+/* ---- buttons: ONE radius (pill) ------------------------------------- */
+.rr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--color-pd-rule); border-radius: var(--pd-pill);
+  padding: 10px 19px; font-family: var(--pd-text); font-weight: 600; font-size: 13.5px;
+  background: var(--color-pd-card); color: var(--color-pd-ink); cursor: pointer;
+  text-decoration: none; white-space: nowrap;
+  transition: background-color 180ms ease, transform 180ms cubic-bezier(.22,.61,.36,1), box-shadow 180ms ease;
+}
+.rr-btn:hover { background: var(--color-pd-card-2); }
+.rr-btn:active { transform: scale(0.975); }
+.rr-btn-purple {
+  background: var(--color-pd-purple); color: #fff; border-color: transparent;
+}
+.rr-btn-purple:hover {
+  background: #6800C4;
+}
+.rr-btn-ink {
+  background: var(--color-pd-ink); color: #fff; border-color: transparent;
+}
+.rr-btn-ink:hover { background: #2A2833; }
+.rr-btn-soft { background: var(--color-pd-card-2); color: var(--color-pd-ink); }
+.rr-btn-block { width: 100%; justify-content: center; }
+
+/* ---- cards + section chrome ----------------------------------------- */
+.rr-panel {
+  background: var(--color-pd-card);
+  border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-lg); padding: var(--rr-cardpad);
+  box-shadow: var(--pd-inset-light), var(--pd-shadow);
+  transition: box-shadow 260ms ease, transform 260ms cubic-bezier(.22,.61,.36,1);
+}
+.rr-panel:hover { box-shadow: var(--pd-inset-light), var(--pd-shadow-lift); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { .rr-panel, .rr-panel:hover { transform: none; } }
+/* `align-items: baseline`, not center. The header pairs a 14px title with a
+   figure two or three sizes larger, and centring two different font sizes puts
+   their baselines ~4px apart — close enough to read as a mistake rather than a
+   choice. Baseline alignment is what the eye expects of text on one line. */
+.rr-cardh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.rr-cardh h3, .rr-cardh h2 { font-family: var(--pd-display); font-weight: 500; font-size: var(--rr-fs-h3); }
+.rr-seg { display: inline-flex; background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule); border-radius: var(--pd-pill); padding: 4px; }
+.rr-seg > span { padding: 6px 13px; border-radius: 900px; font-size: 12.5px; color: var(--color-pd-soft); cursor: pointer; }
+.rr-seg > span.on { background: var(--color-pd-ink); color: #fff; }
+.rr-period {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-pill); padding: 8px 14px; font-size: 13px; color: var(--color-pd-soft);
+}
+.rr-search {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-pill); padding: 10px 16px; font-size: 14px; color: var(--color-pd-faint);
+}
+.rr-search:focus-within { border-color: var(--color-pd-purple); }
+.rr-search input {
+  border: 0; background: none; outline: none; width: 100%;
+  font-family: var(--pd-text); font-size: 14px; color: var(--color-pd-ink);
+}
+.rr-search input::placeholder { color: var(--color-pd-faint); }
+
+/* ---- stat row (one card, even grid cells) --------------------------- */
+/* auto-fit grid: cells stay even at every width and every stat count, so a
+   long or missing value can never collapse the row into a ragged 2x2. */
+.rr-statrow {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 0.7rem + 0.9vw, 24px) clamp(14px, 0.7rem + 1vw, 26px);
+  background: var(--color-pd-card);
+  border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-lg); padding: var(--rr-cardpad) clamp(18px, 1rem + 1vw, 26px);
+  box-shadow: var(--pd-inset-light), var(--pd-shadow); margin-bottom: var(--rr-vrhythm);
+}
+/* Even columns only: 2-up until the centre column genuinely fits 4, so a
+   missing or long value can never strand one cell on its own row. */
+@container rr-main (min-width: 640px) { .rr-statrow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container rr-main (max-width: 380px) { .rr-statrow { grid-template-columns: 1fr; } }
+.rr-stat { min-width: 0; display: flex; align-items: stretch; gap: 13px; }
+/* Engraved pillar-hue tick in place of an icon chip. */
+.rr-stat-tick {
+  width: 3px; border-radius: 3px; flex: 0 0 auto; min-height: 38px;
+  box-shadow: 0 1px 2px rgba(20,19,26,.12);
+}
+.rr-stat-k { font-size: 10.5px; color: var(--color-pd-faint); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; }
+.rr-stat-v { font-family: var(--pd-data); font-variant-numeric: tabular-nums; font-size: var(--rr-fs-stat); line-height: 1.05; margin-top: 4px; display: flex; align-items: baseline; white-space: nowrap; }
+/* Textual stat states ("Awaiting data", "clear") drop out of the figure serif
+   into a quiet sans so an empty cell reads as designed, not as a broken digit. */
+.rr-stat-txt {
+  font-family: var(--pd-data); font-size: 15px; font-weight: 400;
+  color: var(--color-pd-faint); letter-spacing: -0.01em; white-space: nowrap;
+}
+/* Stacked variant: see Stat() in kit.tsx. A textual value plus a delta cannot
+   share a nowrap line inside a quarter-width stat cell without overflowing. */
+.rr-stat-v--stacked { flex-direction: column; align-items: flex-start; }
+.rr-stat-v--stacked .rr-delta { margin-left: 0; margin-top: 3px; }
+.rr-delta { font-family: var(--pd-data); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; margin-left: 7px; white-space: nowrap; }
+.rr-delta.up { color: var(--color-pd-outcome); }
+.rr-delta.down { color: var(--color-pd-fraud); }
+.rr-delta.warn { color: var(--pd-warn); }
+
+/* ---- bento grids ---------------------------------------------------- */
+/* Collapse on the centre column's own width so the paired charts keep a legible
+   width whether or not a right rail is eating into the row. */
+.rr-bento { display: grid; grid-template-columns: 1fr 1.55fr; gap: var(--rr-gap); margin-bottom: var(--rr-vrhythm); }
+.rr-bento--lead { grid-template-columns: 1.7fr 1fr; }
+.rr-bento2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--rr-gap); margin-bottom: var(--rr-vrhythm); }
+.rr-bento3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--rr-gap); margin-bottom: var(--rr-vrhythm); }
+/* Opt out of the default row stretch. Generous whitespace inside a panel is
+   restraint; a panel padded out to match a taller sibling is an unfinished
+   box, and it reads as one. */
+.rr-bento--fit { align-items: start; }
+/* Wrapping a 3-up into two columns orphans the third at half width; let it
+   span instead so the row always reads as a finished block. */
+@container rr-main (max-width: 900px) {
+  .rr-bento3 { grid-template-columns: 1fr 1fr; }
+  .rr-bento3 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container rr-main (max-width: 560px) { .rr-bento3 { grid-template-columns: 1fr; } }
+@container rr-main (max-width: 760px) { .rr-bento, .rr-bento--lead { grid-template-columns: 1fr; } }
+@container rr-main (max-width: 560px) { .rr-bento2 { grid-template-columns: 1fr; } }
+
+/* ---- day bar (the ink strip above the stats) ------------------------ */
+.rr-assist {
+  display: flex; align-items: center; gap: 16px; position: relative; overflow: hidden;
+  background: #16141D;
+  border: 1px solid rgba(255,255,255,.07);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 40px -20px rgba(18,10,32,.55);
+  color: #fff; border-radius: var(--pd-r-lg); padding: 15px 19px; margin-bottom: var(--rr-vrhythm); flex-wrap: wrap;
+}
+.rr-assist::after { content: ""; position: absolute; inset: 0; background-image: var(--pd-grain); opacity: .06; pointer-events: none; }
+.rr-assist > * { position: relative; z-index: 1; }
+/* The breathing status dot leads the day bar — the monogram's dot as the
+   status light, not an icon chip. */
+.rr-assist-dot {
+  width: 38px; height: 38px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center;
+  background: rgba(255,255,255,.06);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1);
+}
+.rr-assist-dot .rr-livedot { background: #B36BF4; }
+.rr-assist-dot .rr-livedot::after { background: #B36BF4; }
+.rr-assist-t { flex: 1; min-width: 0; }
+.rr-assist-t i { display: block; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #8f8b9e; margin-bottom: 2px; }
+.rr-assist-t b { font-family: var(--pd-display); font-weight: 500; font-size: 17px; letter-spacing: -.01em; }
+.rr-assist-t span { color: #8f8b9e; font-size: 12.5px; display: block; margin-top: 2px; }
+
+/* ---- claim mix (segmented, 2px surface gap per mark spec) ------------- */
+.rr-mix { margin-top: 14px; }
+.rr-mix-track { display: flex; gap: 2px; height: 12px; }
+.rr-mix-seg {
+  display: block; height: 100%; border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28);
+  transform-origin: left; animation: rr-grow-x 0.85s cubic-bezier(.22,.61,.36,1) both;
+}
+.rr-mix-seg:first-child { border-radius: 7px 3px 3px 7px; }
+.rr-mix-seg:last-child { border-radius: 3px 7px 7px 3px; }
+.rr-mix-keys { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+.rr-mix-key {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  font-size: 12.5px; color: var(--color-pd-soft); white-space: nowrap;
+}
+.rr-mix-key .rr-dot { align-self: center; }
+.rr-mix-key b { font-weight: 700; font-size: 13.5px; color: var(--color-pd-ink); }
+.rr-mix-key i { font-style: normal; font-family: var(--pd-data); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--color-pd-faint); }
+@media (prefers-reduced-motion: reduce) { .rr-mix-seg { animation: none; } }
+
+/* ---- restraint ledger -------------------------------------------------- */
+/* Verdict split: three figures, identity by label and position. */
+.rr-verdictsplit {
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: clamp(14px, 0.8rem + 1vw, 26px);
+  padding-bottom: clamp(18px, 1rem + 1vw, 26px); margin-bottom: clamp(18px, 1rem + 1vw, 26px);
+  border-bottom: 1px solid var(--color-pd-rule);
+}
+@container rr-main (max-width: 400px) { .rr-verdictsplit { grid-template-columns: 1fr; } }
+.rr-vs-cell { display: flex; gap: 12px; align-items: stretch; min-width: 0; }
+.rr-vs-tick { width: 3px; border-radius: 3px; flex: 0 0 auto; }
+.rr-vs-n { font-size: clamp(1.6rem, 1.3rem + 1.1vw, 2rem); line-height: 1.05; color: var(--color-pd-ink); }
+.rr-vs-k { font-size: 12px; color: var(--color-pd-soft); margin-top: 4px; white-space: nowrap; }
+
+.rr-restraint-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(20px, 1.2rem + 1.6vw, 40px); }
+@container rr-main (max-width: 620px) { .rr-restraint-grid { grid-template-columns: 1fr; } }
+.rr-restraint-b { font-size: 12.5px; line-height: 1.6; color: var(--color-pd-soft); margin-top: 12px; max-width: 46ch; }
+.rr-restraint-side { border-left: 1px solid var(--color-pd-rule); padding-left: clamp(18px, 1rem + 1.4vw, 32px); }
+@container rr-main (max-width: 620px) {
+  .rr-restraint-side { border-left: 0; border-top: 1px solid var(--color-pd-rule); padding-left: 0; padding-top: 16px; }
+}
+.rr-restraint-side .rr-kv { padding: 9px 0; font-size: 13px; }
+.rr-restraint-side .rr-kv .v { font-size: 14px; }
+
+/* ---- root-cause policies --------------------------------------------- */
+.rr-policy {
+  display: flex; gap: 13px; align-items: stretch;
+  padding-top: 15px; border-top: 1px solid var(--color-pd-rule);
+}
+.rr-policy:first-child { border-top: 0; padding-top: 0; }
+.rr-policy-tick {
+  width: 3px; border-radius: 3px; flex: 0 0 auto;
+  background: var(--color-pd-purple);
+}
+.rr-policy-t { font-size: 13.5px; font-weight: 600; color: var(--color-pd-ink); line-height: 1.45; }
+.rr-policy-r { font-size: 12.5px; color: var(--color-pd-soft); line-height: 1.55; margin-top: 4px; }
+.rr-policy-n {
+  margin-left: auto; align-self: flex-start; flex: 0 0 auto;
+  font-size: 13px; font-weight: 700; color: var(--color-pd-faint);
+  background: #F4F2ED; border-radius: 8px; padding: 3px 9px;
+}
+
+/* ---- reference pages (help, methodology) ------------------------------ */
+.rr-prose { max-width: 66ch; }
+.rr-prose h2 {
+  font-family: var(--pd-display); font-weight: 500; font-size: 17px;
+  color: var(--color-pd-ink); letter-spacing: -.01em;
+}
+.rr-prose p { font-size: 13.5px; line-height: 1.65; color: var(--color-pd-soft); margin-top: 8px; }
+.rr-qa { padding: 18px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-qa:first-child { border-top: 0; padding-top: 0; }
+.rr-qa-q {
+  display: flex; gap: 11px; align-items: baseline;
+  font-family: var(--pd-display); font-weight: 500; font-size: 16px; color: var(--color-pd-ink);
+}
+.rr-qa-n { font-family: var(--pd-data); font-size: 12px; color: var(--color-pd-faint); flex: 0 0 auto; }
+.rr-qa-a { font-size: 13.5px; line-height: 1.65; color: var(--color-pd-soft); margin: 7px 0 0 27px; max-width: 68ch; }
+/* The .rr-step rules went with the numbered method steps the Calculations
+   page used to carry (W6). Its definitions are unnumbered — see .rr-def. */
+/* An equation set as a display line. */
+.rr-eq {
+  font-family: var(--pd-data); font-size: 15px; color: var(--color-pd-ink);
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-sm); padding: 13px 16px; margin-top: 12px;
+  display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+}
+.rr-eq span { color: var(--color-pd-faint); font-family: var(--pd-text); font-size: 12px; }
+
+/* ---- the Calculations page's arithmetic rows -------------------------
+   One row per subject: the store, then each card brand. The division is set
+   in the data face so the two counts and the result line up down the column
+   and a merchant can read them against their own records. The reason line
+   under a row carries no figure, because an unrated subject states the reason
+   in the percentage's place (ruling I1/I2). */
+.rr-calcs { margin-top: 14px; }
+.rr-calc { padding: 14px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-calc:first-child { border-top: 0; padding-top: 4px; }
+.rr-calc-subject {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--color-pd-faint);
+}
+.rr-calc-sum {
+  margin-top: 6px; font-family: var(--pd-text); font-size: 13.5px;
+  color: var(--color-pd-soft); line-height: 1.7;
+}
+.rr-calc-sum .rr-num { font-size: 15px; color: var(--color-pd-ink); font-weight: 600; }
+.rr-calc-sum .rr-calc-result { color: var(--color-pd-purple); font-size: 17px; }
+.rr-calc-op { color: var(--color-pd-faint); padding: 0 2px; }
+.rr-calc-why {
+  margin-top: 5px; font-size: 12.5px; line-height: 1.6;
+  color: var(--color-pd-faint); max-width: 64ch;
+}
+
+/* A definition on the Calculations page: heading, then the paragraph that
+   defines it. Unnumbered, because these are not steps in a sequence — the
+   numbered rail this replaced implied one. */
+.rr-defs { margin-top: 18px; }
+.rr-def { padding: 15px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-def:first-child { border-top: 0; padding-top: 0; }
+.rr-def-t { font-size: 13.5px; font-weight: 600; color: var(--color-pd-ink); }
+.rr-def-b {
+  font-size: 13px; line-height: 1.65; color: var(--color-pd-soft);
+  margin-top: 5px; max-width: 66ch;
+}
+
+/* The .rr-winbar rules went with the WinBar component (see kit.tsx). */
+
+/* ---- score badges + tags -------------------------------------------- */
+.rr-score { font-family: var(--pd-data); font-weight: 700; font-size: 15px; padding: 3px 10px; border-radius: 9px; }
+/* The win-probability chip is the most decision-relevant number in the queue
+   and was the least readable thing on the screen: amber on an amber tint at
+   2.34:1, green on a green tint at 2.99. Both now use the darkened text
+   variants of their own hue — 4.80 and 4.81 — so the chip keeps its colour
+   coding and can actually be read. */
+.rr-score--hi { background: var(--pd-outcome-tint); color: var(--color-pd-outcome-text, #00794A); }
+.rr-score--mid { background: var(--pd-warn-tint); color: #9A5C00; }
+.rr-score--lo { background: #EFEEEA; color: var(--color-pd-faint); }
+.rr-tag { font-size: 11.5px; font-weight: 600; padding: 4px 11px; border-radius: 900px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rr-tag--fight { background: var(--pd-purple-tint); color: var(--color-pd-purple); }
+.rr-tag--refund { background: var(--pd-ratio-tint); color: var(--color-pd-ratio); }
+.rr-tag--accept { background: #EFEEEA; color: var(--color-pd-soft); }
+.rr-tag--won { background: var(--pd-outcome-tint); color: var(--color-pd-outcome); }
+.rr-tag--fraud { background: var(--pd-fraud-tint); color: var(--color-pd-fraud); }
+.rr-tag--warn { background: var(--pd-warn-tint); color: var(--pd-warn); }
+.rr-tag--muted { background: #EFEEEA; color: var(--color-pd-faint); }
+
+/* ---- list rows ------------------------------------------------------ */
+.rr-row { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-row:first-child { border-top: 0; }
+.rr-row .r-t { font-weight: 600; font-size: 14.5px; }
+.rr-row .r-s { font-size: 12.5px; color: var(--color-pd-faint); margin-top: 2px; }
+.rr-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.rr-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.rr-badge { display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; font-family: var(--pd-text); font-weight: 600; letter-spacing: .01em; }
+
+/* ---- table ---------------------------------------------------------- */
+.rr-table { width: 100%; border-collapse: collapse; }
+.rr-table th { font-family: var(--pd-text); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-pd-faint); text-align: left; padding: 0 14px 12px; }
+.rr-table td { padding: 13px 14px; border-top: 1px solid var(--color-pd-rule); font-family: var(--pd-text); font-size: 13.5px; color: var(--color-pd-soft); }
+.rr-table tr:hover td { background: var(--color-pd-card-2); }
+
+/* ---- standing banner (right rail): soft tint, not a loud gradient ---- */
+.rr-banner { border-radius: var(--pd-r-md); padding: 16px 18px; display: flex; gap: 13px; align-items: center; }
+/* The --ok and --warn tones went on 2026-09-06 with the verdict they carried.
+   A green tint and a green tick fired for every store with enough data, so a
+   store at 5.00% read as an all-clear; keying them off the movement signal
+   instead was no better, because this banner carries no sentence to explain a
+   colour. --muted stays: "Not enough data to calculate" is a statement about
+   our reading, not a verdict about the store. */
+.rr-banner--muted { background: #EFEEEA; color: var(--color-pd-soft); }
+.rr-banner--muted .rr-banner-tick { background: var(--color-pd-faint); }
+.rr-banner-tick { width: 3px; align-self: stretch; border-radius: 3px; flex: 0 0 auto; min-height: 34px; background: var(--color-pd-rule); }
+.rr-banner b { font-size: 13.5px; display: block; line-height: 1.3; }
+.rr-banner p { font-size: 12px; opacity: .82; margin-top: 3px; line-height: 1.45; }
+
+/* ---- right rail ----------------------------------------------------- */
+/* No inner scroll: the rail flows with the page so the iframe keeps the one
+   scroll region. It sizes to content and its card ground fills the grid track. */
+.rr-rail { background: var(--color-pd-card); border-left: 1px solid var(--color-pd-rule); padding: 0 24px 28px; min-width: 0; }
+.rr-feeditem { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-feeditem:first-child { border-top: 0; }
+.rr-fi-t { font-size: 13.5px; line-height: 1.45; }
+.rr-fi-x { color: var(--color-pd-purple); font-weight: 600; }
+.rr-fi-time { margin-left: auto; font-size: 11.5px; color: var(--color-pd-faint); flex: 0 0 auto; }
+
+/* ---- progress bars (win-rate-by-reason etc.) ------------------------ */
+/* A ledger line that carries its own share of the total. The bar is the
+   proportion; the figure's size follows it, so a rounding-error line cannot
+   read as a headline. */
+.rr-share { padding: 15px 0; border-top: 1px solid var(--color-pd-rule); }
+.rr-share:first-of-type { border-top: 0; padding-top: 4px; }
+.rr-share-top { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.rr-share-top .r-t { font-weight: 600; font-size: 14.5px; }
+.rr-share-top .r-s { font-size: 12.5px; color: var(--color-pd-faint); margin-top: 2px; }
+.rr-share-v { flex: 0 0 auto; line-height: 1; }
+.rr-share-track { height: 6px; border-radius: 4px; background: #EFEEEA; overflow: hidden; margin-top: 10px; box-shadow: inset 0 1px 2px rgba(20,19,26,.08); }
+.rr-share-fill { display: block; height: 100%; border-radius: 4px; background: var(--color-pd-outcome); }
+
+.rr-prog-track { height: 9px; border-radius: 6px; background: #EFEEEA; overflow: hidden; box-shadow: inset 0 1px 2px rgba(20,19,26,.08); }
+.rr-prog-fill {
+  height: 100%; border-radius: 6px;
+  background: var(--color-pd-purple);
+}
+
+/* ---- dispute detail view -------------------------------------------- */
+/* The three panes flow into the page's single scroll rather than each owning
+   an inner scrollbar. The search head is sticky so it stays reachable while
+   the list flows past it; on narrow widths the list is capped so it stays a
+   navigator instead of pushing the detail far down (see responsive block). */
+.rr-listcol { background: var(--color-pd-card); border-right: 1px solid var(--color-pd-rule); display: flex; flex-direction: column; min-width: 0; }
+.rr-listsearch { padding: 20px; border-bottom: 1px solid var(--color-pd-rule); position: sticky; top: 0; z-index: 2; background: var(--color-pd-card); }
+.rr-listscroll { padding: 10px; min-width: 0; }
+.rr-li {
+  border: 1px solid transparent; border-radius: var(--pd-r-md); padding: 14px 16px; margin-bottom: 6px;
+  cursor: pointer; text-decoration: none; display: block; width: 100%; text-align: left;
+  background: none; font-family: var(--pd-text); font-size: inherit; color: inherit;
+}
+.rr-li:hover { background: var(--color-pd-card-2); }
+.rr-li.on { background: var(--color-pd-card); border-color: var(--color-pd-purple); box-shadow: var(--pd-shadow); }
+.rr-li-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rr-li-id { font-size: 11.5px; color: var(--color-pd-faint); font-weight: 600; }
+.rr-li-name { font-family: var(--pd-display); font-size: 16px; margin-top: 3px; }
+.rr-li-bot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12.5px; color: var(--color-pd-faint); gap: 8px; }
+/* Verdict groups in the dispute list. The header is the scanning surface --
+   the call, how many carry it, what the group is worth -- so a queue of rows
+   with identical figures can be read without opening any of them. */
+.rr-ligroup { margin-bottom: 14px; }
+.rr-ligroup:last-child { margin-bottom: 2px; }
+.rr-ligroup-h {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 6px 7px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-pd-rule);
+  font-family: var(--pd-text); font-size: 11px; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--color-pd-faint);
+}
+.rr-ligroup-h b { font-weight: 700; color: var(--color-pd-soft); }
+.rr-ligroup-h .rr-num { font-size: 11.5px; font-weight: 700; letter-spacing: 0; }
+.rr-ligroup-w { margin-left: auto; color: var(--color-pd-ink); }
+.rr-ligroup-more {
+  font-family: var(--pd-text); font-size: 11.5px; line-height: 1.5;
+  color: var(--color-pd-faint); padding: 6px 6px 2px;
+}
+/* Evidence strength on a row: the one field that varies when win probability
+   and value do not. Label carries the meaning; the tint is secondary. */
+.rr-eviq {
+  font-family: var(--pd-text); font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 900px; text-transform: lowercase;
+}
+.rr-eviq--strong { background: var(--pd-outcome-tint); color: #0A6B3E; }
+.rr-eviq--partial { background: var(--pd-warn-tint); color: #8A5300; }
+.rr-eviq--weak { background: #F0EFEB; color: var(--color-pd-faint); }
+
+/* The response-window countdown. Only ever rendered when the platform gave us
+   a deadline, so an unstyled/absent chip means "no deadline supplied", never
+   "plenty of time". Overdue and urgent carry the warn tints already used for
+   threshold pressure; anything further out stays quiet on purpose — a queue
+   where every row shouts is a queue nobody reads. */
+.rr-due {
+  font-family: var(--pd-text); font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 900px; white-space: nowrap;
+  background: #F0EFEB; color: var(--color-pd-faint);
+}
+.rr-due--overdue { background: var(--pd-warn-tint); color: #8A2300; }
+.rr-due--urgent { background: var(--pd-warn-tint); color: #8A5300; }
+.rr-due--soon { background: #F0EFEB; color: var(--color-pd-soft); }
+.rr-duedetail {
+  font-family: var(--pd-text); font-size: 13px; color: var(--color-pd-soft);
+  margin-top: 2px;
+}
+.rr-duedetail b { font-weight: 600; color: var(--color-pd-ink); }
+
+/* The pattern a single dispute belongs to, under its evidence. Ruled off
+   rather than boxed: it is a further reading of the same case, not a separate
+   card competing with the verdict. */
+.rr-casepattern { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--color-pd-rule); }
+.rr-casepattern-i { margin-top: 14px; }
+.rr-casepattern-t { font-family: var(--pd-text); font-size: 13.5px; font-weight: 600; color: var(--color-pd-ink); }
+.rr-casepattern-r { font-family: var(--pd-text); font-size: 13px; line-height: 1.65; color: var(--color-pd-soft); margin-top: 4px; max-width: 62ch; }
+
+/* The basis for the win figure, in the rail under the actions. */
+.rr-verdictnote {
+  font-family: var(--pd-text); font-size: 12px; line-height: 1.6;
+  color: var(--color-pd-faint); margin-top: 18px;
+  padding-top: 16px; border-top: 1px solid var(--color-pd-rule);
+}
+
+.rr-detail { display: grid; grid-template-columns: minmax(0,1fr) 330px; min-width: 0; }
+.rr-detailmain { padding: clamp(22px, 1.2rem + 1.4vw, 34px) clamp(20px, 1rem + 1.6vw, 34px); min-width: 0; }
+.rr-review { background: var(--color-pd-card-2); border-left: 1px solid var(--color-pd-rule); padding: 28px 24px; min-width: 0; }
+.rr-dhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.rr-dhead h1 { font-family: var(--pd-display); font-weight: 500; font-size: var(--rr-fs-dhead); }
+.rr-chip { font-family: var(--pd-data); font-weight: 700; font-size: 14px; padding: 4px 12px; border-radius: 900px; }
+.rr-chip--amt { background: var(--color-pd-ink); color: #fff; }
+.rr-chip--score { background: var(--pd-warn-tint); color: var(--pd-warn); }
+.rr-evgrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 26px; }
+.rr-ev { background: var(--color-pd-card); border: 1px solid var(--color-pd-rule); border-radius: var(--pd-r-md); padding: 18px; }
+.rr-ev-h { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--color-pd-faint); padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--color-pd-rule); }
+.rr-ev-h svg { width: 16px; height: 16px; stroke-width: 1.9; fill: none; }
+.rr-ev p { font-size: 13px; color: var(--color-pd-soft); line-height: 1.5; }
+.rr-ev .strong { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; }
+.rr-reasonbox { background: var(--pd-purple-tint); border-radius: var(--pd-r-md); padding: 22px 24px; margin-bottom: 26px; }
+.rr-reasonbox .rb-k { font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--color-pd-purple); margin-bottom: 10px; }
+.rr-reasonbox p { font-size: 15px; line-height: 1.6; color: var(--color-pd-ink); }
+.rr-kv { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-pd-rule); font-size: 13.5px; }
+.rr-kv:first-child { border-top: 0; }
+.rr-kv .k { color: var(--color-pd-faint); }
+.rr-kv .v { font-weight: 600; }
+/* (dead tabs removed — a tab row that goes nowhere reads as broken) */
+.rr-verdictbanner {
+  border-radius: var(--pd-r-md); padding: 22px; color: #fff; margin-bottom: 22px;
+  position: relative; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.08);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 20px 44px -20px rgba(18,10,32,.55);
+}
+.rr-verdictbanner::after { content: ""; position: absolute; inset: 0; background-image: var(--pd-grain); opacity: .07; pointer-events: none; }
+.rr-verdictbanner > * { position: relative; z-index: 1; }
+.rr-verdictbanner.fight {
+  background: #241238;
+}
+.rr-verdictbanner.refund {
+  background: #101A30;
+}
+.rr-verdictbanner.accept { background: #26252F; }
+.rr-verdictbanner.covered { background: #0F2A22; }
+.rr-verdictbanner .vb-k { font-size: 12px; opacity: .85; letter-spacing: .03em; text-transform: uppercase; }
+.rr-verdictbanner .vb-v { font-family: var(--pd-display); font-size: var(--rr-fs-vb); margin: 4px 0 8px; }
+.rr-verdictbanner .vb-ev { font-family: var(--pd-data); font-size: 14px; background: rgba(255,255,255,.2); border-radius: 900px; padding: 5px 12px; display: inline-block; }
+.rr-check { display: flex; align-items: flex-start; gap: 11px; padding: 12px 0; border-top: 1px solid var(--color-pd-rule); font-size: 13.5px; }
+.rr-check .box { width: 20px; height: 20px; border-radius: 6px; flex: 0 0 auto; display: grid; place-items: center; }
+.rr-check .box.ok { background: var(--color-pd-outcome); }
+.rr-check .box.no { background: #EFEEEA; border: 1px solid var(--pd-rule-2); }
+.rr-note { background: var(--color-pd-card); border: 1px solid var(--color-pd-rule); border-radius: var(--pd-r-md); padding: 14px; margin-bottom: 10px; }
+.rr-note .n-t { font-size: 13px; font-weight: 600; }
+.rr-note .n-s { font-size: 11.5px; color: var(--color-pd-faint); margin-top: 4px; }
+
+/* ---- hero figure (flagship ratio / recovered cards) ------------------ */
+.rr-hero-k { display: flex; align-items: center; gap: 8px; }
+/* A card title carrying a status dot: the dot sits inside the h3 so the
+   serif title and the dot share one baseline row. */
+.rr-cardh--dot h3 { display: inline-flex; align-items: center; gap: 9px; }
+.rr-cardh--dot h3 .rr-dot { width: 7px; height: 7px; }
+.rr-hero-k .rr-dot { width: 7px; height: 7px; }
+.rr-hero-fig {
+  font-family: var(--pd-data); font-variant-numeric: tabular-nums;
+  font-size: var(--rr-fs-figure); line-height: 1; letter-spacing: -0.01em;
+  color: var(--color-pd-ink); margin-top: 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.rr-hero-sub { font-size: 12.5px; color: var(--color-pd-faint); margin-top: 10px; }
+/* The status pill and the line scale lived here and were deleted on
+   2026-09-06 (ruling B2). The pill carried the verdict word beside the hero
+   figure; the scale drew the published levels as an engraved track. Both
+   stated a threshold, and capsule badges are banned on every surface anyway.
+   The rr-pop / rr-pop-tip keyframes and their reduced-motion overrides went
+   with the marker they animated. */
+
+/* ---- rate per card brand ---------------------------------------------
+   One row per brand, ordered by the store's card mix. The leading bar is an
+   ordinal ramp over that order (PSCALE) and carries no verdict: nothing on
+   this panel is coloured by how high a rate is, because ruling B2 leaves
+   nothing to be high against. The blended row is ruled off in the same shape
+   rather than promoted, so it reads as one brand among four. */
+.rr-netrates { margin-top: 16px; }
+.rr-netrate {
+  display: grid; grid-template-columns: 3px minmax(0,1fr) auto;
+  align-items: center; gap: 14px;
+  padding: 13px 0; border-bottom: 1px solid var(--color-pd-rule);
+}
+.rr-netrate:last-child { border-bottom: 0; }
+.rr-netrate--blended { border-top: 1px solid var(--color-pd-ink); margin-top: 2px; }
+.rr-netrate-bar { align-self: stretch; border-radius: 3px; min-height: 26px; }
+.rr-netrate-name {
+  font-family: var(--pd-text); font-size: 13.5px; font-weight: 600;
+  color: var(--color-pd-ink); min-width: 0;
+}
+.rr-netrate-name i {
+  display: block; margin-top: 3px;
+  font-style: normal; font-weight: 400; font-size: 12px;
+  color: var(--color-pd-faint);
+}
+.rr-netrate-figure { text-align: right; }
+.rr-netrate-figure b { font-size: 19px; font-weight: 700; }
+.rr-netrate-figure i {
+  display: block; margin-top: 2px;
+  font-style: normal; font-family: var(--pd-text); font-size: 11.5px;
+  color: var(--color-pd-faint); white-space: nowrap;
+}
+/* Under about 430px the three columns crush the brand name to two words a
+   line while the rate keeps a whole column to itself. The rate drops under
+   the name instead and both get the full width. */
+@media (max-width: 430px) {
+  .rr-netrate { grid-template-columns: 3px minmax(0,1fr); gap: 12px; }
+  .rr-netrate-figure { grid-column: 2; text-align: left; margin-top: 6px; }
+  .rr-netrate-figure i { white-space: normal; }
+}
+
+/* ---- split figures (fought / won pair under a hero) ------------------ */
+.rr-split { display: flex; margin-top: 18px; border-top: 1px solid var(--color-pd-rule); }
+.rr-split > div { flex: 1; padding: 14px 0 0; min-width: 0; }
+.rr-split > div + div { border-left: 1px solid var(--color-pd-rule); padding-left: 22px; }
+.rr-split .k { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--color-pd-faint); white-space: nowrap; }
+.rr-split .v { font-family: var(--pd-data); font-variant-numeric: tabular-nums; font-size: 24px; line-height: 1.1; margin-top: 4px; }
+
+/* ---- designed empty state ------------------------------------------- */
+/* ONE empty state. It used to render left-aligned in some cards and centred
+   in others, sometimes side by side in the same row. Always centred now; the
+   --center modifier is kept as a no-op so call sites need not all change. */
+.rr-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 10px; padding: 26px 0 22px;
+}
+.rr-empty-s { max-width: 54ch; margin-inline: auto; }
+.rr-empty-disc {
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 1.5px dashed var(--pd-rule-2); color: var(--color-pd-faint);
+  background: var(--color-pd-card-2);
+  display: grid; place-items: center;
+}
+.rr-empty-disc svg { width: 16px; height: 16px; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rr-empty-t { font-family: var(--pd-text); font-size: 13px; font-weight: 600; color: var(--color-pd-ink); }
+.rr-empty-s { font-size: 12.5px; line-height: 1.55; color: var(--color-pd-faint); max-width: 40ch; }
+
+/* ---- refresh bar (above the shell on live opens) --------------------- */
+
+/* ---- boot state screens ---------------------------------------------- */
+
+/* ---- shell footer brand row ------------------------------------------ */
+.rr-foot {
+  grid-column: 2 / -1;
+  margin: 0 var(--rr-gutter-x) var(--rr-gutter-y);
+  padding-top: 18px;
+  border-top: 1px solid var(--color-pd-rule);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+/* The solo frame (public help) keeps the footer inside its own column. */
+.rr-main--solo .rr-foot { grid-column: auto; margin-inline: 0; margin-top: 40px; }
+.rr-foot-brand { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.rr-foot-brand b { font-family: var(--pd-display); font-weight: 500; font-size: 14px; color: var(--color-pd-ink); }
+.rr-foot-note { font-size: 11.5px; color: var(--color-pd-faint); }
+.rr-foot-rule { flex: 1; }
+.rr-foot-attr { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--color-pd-faint); white-space: nowrap; }
+
+/* ---- Motion: staggered rise-in, chart draw-in, bar grow -------------
+   Restrained and transform/opacity-only. The rise travel is a token
+   (--rr-rise) so it can shrink on small screens, and the top rows carry a
+   short real stagger instead of firing in unison. Everything here is off under
+   prefers-reduced-motion (the block at the foot). */
+@keyframes rr-rise { from { opacity: 0; transform: translateY(var(--rr-rise)); } to { opacity: 1; transform: none; } }
+@keyframes rr-draw { to { stroke-dashoffset: 0; } }
+@keyframes rr-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes rr-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rr-fade { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+
+.rr-main > * { animation: rr-rise 0.44s cubic-bezier(.22,.61,.36,1) both; }
+.rr-main > :nth-child(2) { animation-delay: 0.05s; }
+.rr-main > :nth-child(3) { animation-delay: 0.10s; }
+.rr-main > :nth-child(4) { animation-delay: 0.15s; }
+.rr-main > :nth-child(n+5) { animation-delay: 0.18s; }
+.rr-draw { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: rr-draw 1.4s cubic-bezier(.4,0,.2,1) forwards; }
+.rr-bar { transform-origin: bottom; animation: rr-grow 0.7s cubic-bezier(.22,.61,.36,1) both; }
+.rr-ring { animation: rr-fade 0.7s cubic-bezier(.22,.61,.36,1) both; transform-origin: center; }
+.rr-progfx .rr-prog-fill { animation: rr-grow-x 0.9s cubic-bezier(.22,.61,.36,1) both; transform-origin: left; }
+
+/* Screen-aware: shorter travel and no stagger on phones — motion should feel
+   incidental at small sizes, not like content jumping into place. */
+@container rr-app (max-width: 640px) {
+  .rr-app { --rr-rise: 8px; }
+  .rr-main > :nth-child(n) { animation-delay: 0s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-main > *, .rr-draw, .rr-bar, .rr-ring, .rr-progfx .rr-prog-fill, .rr-livedot::after {
+    animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; transform: none !important;
+  }
+  .rr-btn, .rr-btn:active { transform: none !important; }
+}
+
+/* ====================================================================
+   RESPONSIVE — a progressive ladder, not a single cliff.
+
+   The shell reads the iframe width via the `rr-app` container (embedded, that
+   is the real Shopify content area, not the browser viewport). Columns slim
+   first so the centre never starves in the ~960–1400px band a Shopify admin
+   iframe occupies; the right rail and dispute-list column collapse in stages;
+   the phone layout is the last rung. Rules live once here and are mirrored for
+   non-supporting engines under @supports at the foot.
+   ==================================================================== */
+
+/* Tier B — slim the chrome so the centre column breathes through the mid band.
+   (The bento grids collapse independently on their own centre width; see the
+   rr-main container queries by the bento definitions.) */
+@container rr-app (max-width: 1360px) {
+  .rr-app { --rr-nav: 216px; --rr-rail: 288px; --rr-list: 300px; }
+  .rr-detail { grid-template-columns: minmax(0,1fr) 300px; }
+}
+
+/* The dispute detail's review rail stacks under the case here so the case body
+   keeps a readable width through the mid band — four side-by-side panes get too
+   tight below ~1140px. The list column stays for navigation. */
+@container rr-app (max-width: 1140px) {
+  .rr-detail { grid-template-columns: 1fr; }
+  .rr-review { border-left: 0; border-top: 1px solid var(--color-pd-rule); }
+}
+
+/* Tier C — drop the right rail on the dashboard screens. */
+@container rr-app (max-width: 1180px) {
+  /* The rail stays on the right; only the columns tighten. The embedded
+     Shopify iframe runs near 1000px, so relocating the rail there would move
+     the standing banner and verdict feed off the right for most merchants. */
+  .rr-app { --rr-nav: 200px; --rr-rail: 264px; }
+  .rr-rail { padding: 22px 18px; }
+  .rr-app { --rr-list: 240px; }
+}
+
+/* Tier C2 — below 900px three columns genuinely will not fit, so the rail
+   reflows under the main column (never hidden) and the footer follows it. */
+@container rr-app (max-width: 900px) {
+  .rr-shell--rail { grid-template-columns: var(--rr-nav) minmax(0,1fr); grid-template-rows: auto auto auto auto; }
+  .rr-shell--rail > .rr-head { grid-column: 2; grid-row: 1; }
+  .rr-shell--rail > .rr-main { grid-column: 2; grid-row: 2; }
+  .rr-shell--rail > .rr-rail { grid-column: 2; grid-row: 3; }
+  .rr-shell--rail > .rr-foot { grid-column: 2; grid-row: 4; }
+  .rr-rail {
+    grid-column: 2; grid-row: 2;
+    border-left: 0; border-top: 1px solid var(--color-pd-rule);
+    padding: var(--rr-gutter-y) var(--rr-gutter-x);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--rr-gap); align-content: start;
+  }
+  .rr-rail > .rr-display, .rr-rail > .rr-feeditem { grid-column: 1 / -1; }
+  .rr-rail > .rr-banner { margin-top: 0 !important; }
+}
+
+/* Tier D — slim the two-pane shells further before the phone rung. The bento
+   grids collapse on their own centre-column width (see rr-main container). */
+/* Below this the nav collapses to icons instead of the rail being dropped:
+   the rail carries data, the nav labels are chrome. */
+@container rr-app (max-width: 1050px) {
+  .rr-app { --rr-nav: 64px; --rr-rail: 244px; --rr-list: 230px; }
+  .rr-side { padding: 20px 10px; align-items: center; }
+  .rr-side .rr-brand { padding: 2px 0 20px; justify-content: center; }
+  .rr-side .rr-brand-word { display: none; }
+  .rr-side .rr-brand-mono { display: block; }
+  .rr-navi { justify-content: center; padding: 11px 0; font-size: 0; gap: 0; }
+  .rr-navi .rr-navi-ic { width: 20px; height: 20px; }
+  .rr-navi .rr-tier, .rr-navi-hue { display: none; }
+  .rr-sidecard, .rr-sidefoot { display: none; }
+  .rr-navsep { margin: 12px 6px; }
+}
+
+@container rr-app (max-width: 1024px) {
+  .rr-app { --rr-list: 220px; }
+}
+
+/* Tier E — phone. Sidebar becomes a horizontal nav strip; every shell is one
+   column. The dispute list is kept (never hidden) as a bounded navigator above
+   the case — the one intentional inner scroll, and only where 12 stacked cases
+   would otherwise push the detail far down the page. */
+@container rr-app (max-width: 720px) {
+  .rr-shell, .rr-shell--rail, .rr-shell--detail { grid-template-columns: 1fr; }
+  .rr-shell--detail > .rr-below { grid-column: 1; }
+  .rr-shell--rail > .rr-side, .rr-shell--rail > .rr-main, .rr-rail,
+  .rr-shell--rail > .rr-foot, .rr-shell > .rr-foot {
+    grid-column: 1; grid-row: auto;
+  }
+  .rr-foot { margin-inline: var(--rr-gutter-x); }
+  .rr-rail { grid-template-columns: 1fr; }
+  .rr-side {
+    flex-direction: row; align-items: center; overflow-x: auto;
+    border-right: 0; border-bottom: 1px solid var(--color-pd-rule);
+    padding: 12px 16px; gap: 4px; position: static; height: auto;
+  }
+  .rr-side .rr-brand { padding: 0 12px 0 0; }
+  .rr-side .rr-brand-word { display: none; }
+  .rr-side .rr-brand-mono { display: block; }
+  .rr-sidecard, .rr-sidefoot { display: none; }
+  .rr-navi { padding: 9px 12px; white-space: nowrap; }
+  .rr-navi .rr-tier { display: none; }
+  .rr-evgrid { grid-template-columns: 1fr; }
+  .rr-listcol { border-right: 0; border-bottom: 1px solid var(--color-pd-rule); }
+  .rr-listscroll { max-height: 44vh; overflow: auto; }
+  /* The assistant strip stacks: its heading gets the full width instead of
+     being squeezed into a narrow column beside the button. */
+  .rr-assist { flex-direction: column; align-items: stretch; gap: 12px; }
+  .rr-assist .rr-btn { align-self: flex-start; }
+}
+
+/* Fallback for engines without container queries: mirror the two load-bearing
+   rungs against the viewport. Modern Shopify admin has container support, so
+   this only ever runs on an old engine. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 1280px) {
+    .rr-bento { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 1140px) {
+    .rr-detail { grid-template-columns: 1fr; }
+    .rr-review { border-left: 0; border-top: 1px solid var(--color-pd-rule); }
+  }
+  @media (max-width: 1180px) {
+    .rr-shell--rail { grid-template-columns: 216px minmax(0,1fr); }
+    .rr-shell--rail > .rr-side { grid-row: 1 / 4; }
+    .rr-shell--rail > .rr-main { grid-column: 2; grid-row: 1; }
+    .rr-rail {
+      grid-column: 2; grid-row: 2; border-left: 0;
+      border-top: 1px solid var(--color-pd-rule);
+      padding: var(--rr-gutter-y) var(--rr-gutter-x);
+    }
+    .rr-app { --rr-list: 240px; }
+    .rr-bento2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .rr-shell, .rr-shell--rail, .rr-shell--detail { grid-template-columns: 1fr; }
+  .rr-shell--detail > .rr-below { grid-column: 1; }
+    .rr-side { flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--color-pd-rule); padding: 12px 16px; gap: 4px; position: static; height: auto; }
+    .rr-side .rr-brand-word, .rr-sidecard, .rr-sidefoot, .rr-navi .rr-tier { display: none; }
+    .rr-side .rr-brand-mono { display: block; }
+    .rr-side .rr-brand { padding: 0 12px 0 0; }
+    .rr-navi { padding: 9px 12px; white-space: nowrap; }
+    .rr-evgrid { grid-template-columns: 1fr; }
+    .rr-listcol { border-right: 0; border-bottom: 1px solid var(--color-pd-rule); }
+    .rr-listscroll { max-height: 44vh; overflow: auto; }
+    .rr-assist { flex-direction: column; align-items: stretch; gap: 12px; }
+    .rr-assist .rr-btn { align-self: flex-start; }
+  }
+}
+
+/* Plan cards are the click target on a paid plan, not just the button inside.
+   Reported 2026-08-05: clicking a card animated the hover and did nothing,
+   and the purple border marks the FEATURED plan rather than a chosen one, so
+   nothing ever moved to confirm the choice. */
+.rr-plan-pick { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; }
+.rr-plan-pick:hover { transform: translateY(-2px); box-shadow: var(--pd-shadow-lift); border-color: var(--color-pd-purple); }
+.rr-plan-pick:focus-visible { outline: 2px solid var(--color-pd-purple); outline-offset: 3px; }
+.rr-plan-pick:active { transform: translateY(0); }
+/* The free plan has no purchase, so it says so plainly rather than sitting
+   there in faint grey looking like a card whose button failed to render. */
+.rr-plan-included { font-size: 12.5px; line-height: 1.5; padding-top: 12px; border-top: 1px solid var(--color-pd-rule-soft); }
+
+/* ---------------------------------------------------------------------------
+   Hover explainers (Explain.tsx)
+
+   Shown on a shared screen during a demo as well as to a merchant reading
+   alone, so the bubble is sized to be legible from across a call rather than
+   at arm's length: 13px body, generous line height, a real shadow so it reads
+   as a layer above the card rather than part of it.
+
+   Opens on focus as well as hover, or it would be unreachable from a keyboard.
+   `overflow: visible` is forced on the ancestors that would otherwise clip it,
+   because every panel on this dashboard is a rounded card with its own
+   overflow rule and a tooltip that clips is worse than none.
+--------------------------------------------------------------------------- */
+.rr-explain { position: relative; display: inline-flex; flex-direction: column; outline: none; }
+/* Wrapping a BLOCK. Without this the inline-flex above shrink-wraps whatever
+   it wraps: harmless on a heading, fatal on the ratio scale, whose children
+   are all absolutely positioned and which therefore collapsed to 0px wide and
+   stopped painting entirely on both screens that carry it. */
+.rr-explain--block { display: block; width: 100%; }
+.rr-explain > .rr-explain-bubble {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 60;
+  width: max-content; max-width: min(360px, 78vw);
+  background: var(--color-pd-ink); color: #fff;
+  border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 10px 34px rgba(16,16,20,.28), 0 2px 8px rgba(16,16,20,.18);
+  opacity: 0; visibility: hidden; transform: translateY(-3px);
+  transition: opacity .13s ease, transform .13s ease, visibility .13s;
+  pointer-events: none; text-align: left; white-space: normal;
+}
+.rr-explain:hover > .rr-explain-bubble,
+.rr-explain:focus-visible > .rr-explain-bubble,
+.rr-explain:focus-within > .rr-explain-bubble { opacity: 1; visibility: visible; transform: translateY(0); }
+/* `.rr-verdictbanner` was `overflow: hidden` and clipped 125px of a 360px
+   tooltip at 1440, and 199px at 820 — more than half the explainer invisible.
+   It also clipped its OWN content: scrollWidth 382 against clientWidth 279 at
+   every width tested, so the box was 103px short of what it held before any
+   tooltip existed. */
+.rr-verdictbanner { overflow: visible; }
+.rr-verdictbanner:has(.rr-explain:hover), .rr-verdictbanner:has(.rr-explain:focus-within) {
+  position: relative; z-index: 400;
+}
+.rr-explain-t {
+  display: block; font-family: var(--pd-font-text, inherit);
+  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: color-mix(in srgb, #fff 62%, transparent); margin-bottom: 5px;
+}
+.rr-explain-b {
+  display: block; font-family: var(--pd-font-text, inherit);
+  font-size: 13px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
+  text-transform: none; color: #fff;
+}
+/* EDGE AWARENESS, WITHOUT ASKING THE CALLER TO KNOW ITS OWN GEOMETRY.
+   `.rr-explain--right` existed for this and was applied to nothing, because a
+   component cannot know whether it sits near a viewport edge. `position-area`
+   lets the browser flip the bubble itself where it is supported. Everything
+   else falls back to a hard cap: the bubble is anchored to the trigger and its
+   width is limited so it cannot reach past the page gutter.
+   The two failures this fixes were measured, not guessed — a verdict-banner
+   tooltip ran 78px past the right edge at 1440 and 175px at 820, and two
+   Overview stats ran 100px past at 820. */
+.rr-explain--right > .rr-explain-bubble { left: auto; right: 0; }
+@supports (position-area: bottom span-left) {
+  .rr-explain > .rr-explain-bubble {
+    position: absolute;
+    position-anchor: --rr-explain-trigger;
+    position-area: bottom span-left;
+    position-try-fallbacks: bottom span-right, top span-left, top span-right;
+  }
+  .rr-explain { anchor-name: --rr-explain-trigger; }
+}
+/* The floor under both paths. A trigger in the right-hand third of the window
+   opens leftward; nothing may exceed the distance to the window edge. */
+.rr-explain > .rr-explain-bubble { max-width: min(360px, calc(100vw - 32px)); }
+/* Cards clip their own corners; a tooltip inside one must not be cut off. */
+.rr-card:has(.rr-explain), .rr-statrow:has(.rr-explain), .rr-stat:has(.rr-explain) { overflow: visible; }
+
+/* THE BUBBLE WAS BEING PAINTED OVER BY THE CARDS BELOW IT.
+   z-index alone could not fix it. Several containers on this dashboard carry a
+   transform for their entrance animation, and a transform creates a stacking
+   context — so `z-index: 60` on the bubble only ranked it against its own
+   siblings inside that container, and every panel further down the page, being
+   a later sibling of the container, painted on top regardless.
+   The fix is to lift the whole containing block while a tooltip is open, so
+   the context it is trapped in outranks the panels below. */
+.rr-statrow:has(.rr-explain:hover), .rr-statrow:has(.rr-explain:focus-within),
+.rr-panel:has(.rr-explain:hover), .rr-panel:has(.rr-explain:focus-within),
+.rr-card:has(.rr-explain:hover), .rr-card:has(.rr-explain:focus-within),
+.rr-hero:has(.rr-explain:hover), .rr-hero:has(.rr-explain:focus-within),
+.rr-rail:has(.rr-explain:hover), .rr-rail:has(.rr-explain:focus-within) {
+  position: relative; z-index: 400;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-explain > .rr-explain-bubble { transition: none; }
+}
+
+/* ---- Fight: dispute questions, business facts, and the letter result ----
+   FightDispute.tsx / ResultPanel.tsx / QuestionField.tsx / BusinessFacts.tsx
+   render these rr-fight-* classes but this stylesheet never had rules for
+   them, so the screen rendered as unstyled form controls: raw radio buttons,
+   run-together labels, and a letter <pre> that overflowed its card instead of
+   wrapping. FightList and FightSoon already look right off .rr-panel /
+   .rr-cardh / .rr-body alone and are untouched. */
+
+/* The dispute header facts (order, amount, condition, deadline) sit above the
+   questions as a short, spaced summary rather than four unbroken lines. */
+.rr-fight-summary { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--rr-vrhythm); }
+.rr-fight-summary p { margin: 0; font-size: 14px; color: var(--color-pd-soft); }
+.rr-fight-summary p:first-child {
+  font-family: var(--pd-display); font-weight: 500; font-size: 17px; color: var(--color-pd-ink);
+}
+
+/* One question, ruled off from the next like the netrate rows elsewhere in
+   this file — a quiet divider rather than a boxed card per question. */
+.rr-fight-question {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  padding: 18px 0; border-top: 1px solid var(--color-pd-rule);
+}
+.rr-fight-question:first-of-type { margin-top: 4px; }
+.rr-fight-question > p:first-child { margin: 0; font-weight: 600; font-size: 14.5px; color: var(--color-pd-ink); }
+/* The 422 case: the question stays on the page (see QuestionField's own
+   comment on why the merchant's draft is never wiped), marked by a rule in
+   the fraud hue rather than a badge. */
+.rr-fight-question-invalid { border-top-color: var(--color-pd-fraud); }
+.rr-fight-question-invalid > p:first-child { color: var(--color-pd-fraud); }
+
+.rr-fight-choice, .rr-fight-tick {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; color: var(--color-pd-ink); cursor: pointer;
+}
+.rr-fight-choice input, .rr-fight-tick input {
+  width: 17px; height: 17px; margin: 0; flex: 0 0 auto;
+  accent-color: var(--color-pd-purple); cursor: pointer;
+}
+
+.rr-fight-field {
+  display: flex; flex-direction: column; gap: 6px; max-width: 320px;
+  font-size: 12px; font-weight: 700; color: var(--color-pd-faint);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.rr-fight-field input {
+  font-family: var(--pd-text); font-size: 14px; font-weight: 400;
+  text-transform: none; letter-spacing: normal; color: var(--color-pd-ink);
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-sm); padding: 9px 12px;
+}
+.rr-fight-field input:focus { outline: none; border-color: var(--color-pd-purple); }
+
+/* Business facts: one row per missing field, label above, input + Save
+   beside each other so the row reads as a single unit rather than three
+   run-together elements. */
+.rr-fight-business { display: flex; flex-direction: column; gap: 16px; margin-bottom: var(--rr-vrhythm); }
+.rr-fight-business-field {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px; row-gap: 6px; align-items: center;
+}
+.rr-fight-business-field label {
+  grid-column: 1 / -1;
+  font-size: 12px; font-weight: 700; color: var(--color-pd-faint);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.rr-fight-business-field input {
+  grid-column: 1;
+  font-family: var(--pd-text); font-size: 14px; color: var(--color-pd-ink);
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-sm); padding: 9px 12px; min-width: 0;
+}
+.rr-fight-business-field input:focus { outline: none; border-color: var(--color-pd-purple); }
+.rr-fight-business-field .rr-btn { grid-column: 2; }
+@container rr-main (max-width: 420px) {
+  .rr-fight-business-field { grid-template-columns: 1fr; }
+  .rr-fight-business-field .rr-btn { grid-column: 1; }
+}
+
+/* Every terminal sentence (not_open, disagree, missing states, rejected,
+   pending_review, …) is one plain status line — never a pill or a card of
+   its own, per the no-capsule-badges rule. */
+.rr-fight-note { font-size: 14px; line-height: 1.6; color: var(--color-pd-soft); }
+.rr-fight-note p { margin: 0; }
+.rr-fight-note p + p { margin-top: 8px; }
+
+/* The letter panel: a readable, scrollable box that can never push the card
+   wider than its column, however long a line in the drafted letter runs. */
+.rr-fight-letter h3 {
+  font-family: var(--pd-display); font-weight: 500; font-size: var(--rr-fs-h3);
+  color: var(--color-pd-ink); margin: 0 0 12px;
+}
+.rr-fight-letter h4 {
+  font-family: var(--pd-display); font-weight: 500; font-size: 16px;
+  color: var(--color-pd-ink); margin: 22px 0 10px;
+}
+.rr-fight-letter pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px; line-height: 1.6; color: var(--color-pd-ink);
+  background: var(--color-pd-card-2); border: 1px solid var(--color-pd-rule);
+  border-radius: var(--pd-r-md); padding: 16px;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  max-height: 420px; overflow-y: auto; margin: 0;
+}
+.rr-fight-letter > p { font-size: 13px; color: var(--color-pd-faint); margin: 10px 0 0; }
+.rr-fight-letter ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.rr-fight-letter li { font-size: 14px; color: var(--color-pd-soft); line-height: 1.5; }
+
+.rr-fight-download { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+.rr-fight-exhibit { display: flex; flex-direction: column; gap: 6px; }
+.rr-fight-exhibit label { font-size: 13px; font-weight: 600; color: var(--color-pd-ink); }
+.rr-fight-exhibit input[type="file"] { font-size: 13px; color: var(--color-pd-soft); }
+.rr-fight-download .rr-btn { align-self: flex-start; }
+
+/* A disabled action (Build my letter, before every question is answered)
+   reads as inert rather than identical to a live one. No rule for this
+   existed anywhere in the file before Fight needed it. */
+.rr-btn:disabled { opacity: .5; cursor: not-allowed; }
+.rr-btn:disabled:hover { background: var(--color-pd-card); }
+.rr-btn-purple:disabled:hover { background: var(--color-pd-purple); }
