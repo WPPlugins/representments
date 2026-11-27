@@ -53,6 +53,14 @@ export const FIGHT_COPY = {
   downloadFailed: "We couldn't prepare your file. Try again in a moment.",
   // Approved by the founder, 2026-11-17.
   saveFailed: "We couldn't save that. Try again.",
+  // Item 8, the merchant's "don't file" mark. Approved by the founder when PR #1213 was released.
+  holdButton: "Don't file this chargeback",
+  holdOn: "We won't send a response to this chargeback. You can still send one yourself before the due date.",
+  holdUndo: "Undo",
+  // Item 8, Decide says to accept. Approved by the founder, 2026-11-25 (PR #1219).
+  decideAcceptOn: "Decide says to accept this one, so it won't be sent automatically.",
+  // Item 8, Decide says to refund. Approved by the founder, 2026-11-25 (PR #1219).
+  decideRefundOn: "Decide says to refund this one, so it won't be sent automatically.",
   // Approved by the founder, 2026-11-17.
   buildFailed: "We couldn't build your response. Try again.",
 

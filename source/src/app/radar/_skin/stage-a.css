@@ -248,6 +248,11 @@
 .s16-yn button.is-on { border: 2px solid var(--s16-p2); color: var(--s16-p2); background: var(--s16-p0); }
 .s16-yn button:focus-visible, .s16-bk:focus-visible { outline: 2px solid var(--s16-p4); outline-offset: 1px; }
 .s16-fnav { display: grid; gap: 10px; margin-top: 24px; }
+/* Fight's actions stay on screen in a short frame, as the Shopify admin's is
+   (Build 1b, finding 6): they stick to the frame's bottom edge. The card
+   clips rather than hides its overflow, or it would become the sticky box. */
+.s16-fmain { overflow: clip; }
+.s16-fmain .s16-fnav { position: sticky; bottom: 0; z-index: 2; background: #fff; padding: 12px 0; }
 .s16-wide { display: block; width: 100%; text-align: center; padding: 12px 14px; font-size: 15px; border: 0; cursor: pointer; }
 .s16-sec.s16-wide { border: 1px solid var(--s16-line); }
 .s16-pri.s16-wide:disabled { opacity: .5; cursor: default; }

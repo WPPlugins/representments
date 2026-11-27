@@ -15,6 +15,7 @@ class Representments_Scheduler {
 
 	const HOOK          = 'representments_daily';
 	const OUTCOME_HOOK  = 'representments_outcome';
+	const CLOSURE_HOOK  = 'representments_closure';
 	const REMIND_WITHIN = 3 * DAY_IN_SECONDS;
 
 	/** Marks the plugin version the jobs were last set for. */
@@ -24,6 +25,7 @@ class Representments_Scheduler {
 	public static function init(): void {
 		add_action( self::HOOK, array( __CLASS__, 'daily' ) );
 		add_action( self::OUTCOME_HOOK, array( __CLASS__, 'report_outcome' ) );
+		add_action( self::CLOSURE_HOOK, array( __CLASS__, 'report_closure' ) );
 		add_action( 'woocommerce_payments_after_webhook_delivery', array( __CLASS__, 'on_webhook' ), 10, 2 );
 		if ( REPRESENTMENTS_VERSION !== get_option( self::SCHEDULE_OPTION ) ) {
 			self::ensure();
@@ -58,6 +60,7 @@ class Representments_Scheduler {
 		if ( function_exists( 'as_unschedule_all_actions' ) ) {
 			as_unschedule_all_actions( self::HOOK );
 			as_unschedule_all_actions( self::OUTCOME_HOOK );
+			as_unschedule_all_actions( self::CLOSURE_HOOK );
 			as_unschedule_all_actions( 'representments_autofile' );
 		}
 		delete_option( self::SCHEDULE_OPTION );
@@ -76,8 +79,12 @@ class Representments_Scheduler {
 			if ( function_exists( 'as_enqueue_async_action' ) ) {
 				as_enqueue_async_action( self::HOOK, array(), 'representments' );
 				$id = is_array( $event_body ) ? (string) ( $event_body['data']['object']['id'] ?? '' ) : '';
-				if ( 'charge.dispute.closed' === $event_type && in_array( $id, (array) get_option( 'representments_filed_disputes', array() ), true ) ) {
-					as_enqueue_async_action( self::OUTCOME_HOOK, array( $id ), 'representments' );
+				if ( 'charge.dispute.closed' === $event_type ) {
+					if ( in_array( $id, (array) get_option( 'representments_filed_disputes', array() ), true ) ) {
+						as_enqueue_async_action( self::OUTCOME_HOOK, array( $id ), 'representments' );
+					} elseif ( Representments_Store::connected() && '' !== (string) get_option( Representments_Rest::TERMS_OPTION, '' ) ) {
+						as_enqueue_async_action( self::CLOSURE_HOOK, array( $id ), 'representments' );
+					}
 				}
 			}
 		}
@@ -180,14 +187,61 @@ class Representments_Scheduler {
 		if ( is_wp_error( $dispute ) ) {
 			return;
 		}
-		$body = (string) wp_json_encode( array( 'dispute' => $dispute ) );
-		if ( Representments_Pan::contains( $body ) ) {
+		$payload = array( 'dispute' => $dispute );
+		$body    = (string) wp_json_encode( $payload );
+		// Field by field, so a platform id that passes the card checks is not a card (item 14).
+		if ( Representments_Pan::in_payload( $payload ) ) {
 			return;
 		}
 		$sent = Representments_Client::send( 'POST', 'outcome', $body );
 		if ( ! is_wp_error( $sent ) && 200 === $sent['status'] ) {
 			update_option( 'representments_filed_disputes', array_values( array_diff( (array) get_option( 'representments_filed_disputes', array() ), array( $id ) ) ), false );
 		}
+	}
+
+	/**
+	 * A chargeback closed that this site did not file, such as one the merchant
+	 * accepted. On the Fight plan, and only after the merchant agreed to the
+	 * terms at Connect, its result goes to our server, where it is stored as
+	 * accepted and not counted as a win or a loss. Only what the chargeback list shows is sent: no customer name,
+	 * email, address or IP, and no order details.
+	 *
+	 * @param string $id WooPayments dispute id.
+	 */
+	public static function report_closure( $id ): void {
+		$id = (string) $id;
+		if ( ! Representments_Store::connected() || '' === (string) get_option( Representments_Rest::TERMS_OPTION, '' ) || ! preg_match( '/^(dp|du)_[A-Za-z0-9]+$/', $id ) ) {
+			return;
+		}
+		// The plan is asked first, so nothing about the chargeback leaves a store not on Fight.
+		$quote = Representments_Client::send( 'POST', 'quote', '{}' );
+		if ( is_wp_error( $quote ) || 200 !== $quote['status'] ) {
+			return;
+		}
+		$plan = json_decode( $quote['body'], true );
+		if ( ! is_array( $plan ) || 'premium' !== ( $plan['plan'] ?? '' ) ) {
+			return;
+		}
+		$dispute = Representments_Payments::get_dispute( $id );
+		// Closed statuses only: anything else, including a status WooPayments adds later, stays here.
+		if ( is_wp_error( $dispute ) || ! is_array( $dispute ) || ! in_array( (string) ( $dispute['status'] ?? '' ), array( 'won', 'lost', 'warning_closed', 'prevented' ), true ) ) {
+			return;
+		}
+		// Whether it is live or a test chargeback, so a live result can count.
+		$summary = Representments_Rest::list_summary( $dispute );
+		if ( is_bool( $dispute['livemode'] ?? null ) ) {
+			$summary['livemode'] = $dispute['livemode'];
+		}
+		$payload = array(
+			'scope'   => 'closed',
+			'unfiled' => true,
+			'dispute' => $summary,
+		);
+		$body    = (string) wp_json_encode( $payload );
+		if ( Representments_Pan::in_payload( $payload ) ) {
+			return;
+		}
+		Representments_Client::send( 'POST', 'outcome', $body );
 	}
 
 	/**

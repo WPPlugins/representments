@@ -64,7 +64,7 @@ export function DisputeView({ bundle, evidenceFetcher, basePath = "/radar", upgr
       <AppShell channel={channel} connected bankIdentityAvailable={bundle.bankIdentityAvailable} active="decide" tier={bundle.tier} basePath={basePath} upgradeUrl={upgradeUrl}
         syncedAt={bundle.syncedAt} timeZone={bundle.timeZone} monthScope={formatMonthScope(bundle.month, bundle.partialMonth)}
         title="Decide" subtitle="A recommendation on every open chargeback." onRefresh={onRefresh}>
-        <LockedScreen needs="standard" what="Every chargeback gets a recommendation: fight, refund, or let go." upgradeUrl={upgradeUrl} />
+        <LockedScreen needs="standard" what="Every chargeback gets a recommendation: fight or let go, with a warning when the chance of winning is low." upgradeUrl={upgradeUrl} />
       </AppShell>
     );
   }
@@ -134,7 +134,7 @@ const VERDICT_ORDER = ["Fight", "Refund", "Accept", "Covered"] as const;
 const LIST_CAP_PER_VERDICT = 8;
 
 function verdictHeadline(v: "Fight" | "Refund" | "Accept" | "Covered") {
-  return v === "Fight" ? "Fight this one" : v === "Refund" ? "Refund to deflect" : v === "Covered" ? "Already covered" : "Let this one go";
+  return v === "Fight" ? "Fight this one" : v === "Refund" ? "Low chance of winning" : v === "Covered" ? "Already covered" : "Let this one go";
 }
 
 /* ============================ FRAUD ============================ */

@@ -22,6 +22,22 @@ export function parseTypedDate(raw: string): string | null {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/**
+ * The Date box as the merchant types (Shopify Build 1b, finding 5): digits
+ * only, with the slashes of MM/DD/YYYY written in for them. Backspace over a
+ * slash the box added takes the digit before it too, or the slash would come
+ * straight back. A pasted YYYY-MM-DD is kept as it is (parseTypedDate reads it).
+ */
+export function formatTypedDate(prev: string, next: string): string {
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(next.trim())) return next.trim();
+  let d = next.replace(/\D/g, "").slice(0, 8);
+  if (prev.endsWith("/") && next === prev.slice(0, -1)) d = d.slice(0, -1);
+  let out = d.slice(0, 2);
+  if (d.length >= 2) out += "/" + d.slice(2, 4);
+  if (d.length >= 4) out += "/" + d.slice(4, 8);
+  return out;
+}
+
 /** A typed time as the stored form, HH:MM (24-hour), or null. The screen asks for the 12-hour clock ("3:25 PM", Stripe time formatting) and still takes 10:05 and 14:30. */
 export function parseTypedTime(raw: string): string | null {
   const t = /^(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?$/i.exec(raw.trim());
@@ -195,7 +211,7 @@ export function QuestionField({
       {needs.includes("date") && (
         <label className="rr-fight-field">
           Date
-          <input type="text" inputMode="numeric" autoComplete="off" placeholder="MM/DD/YYYY" maxLength={10} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={badDate || undefined} />
+          <input type="text" inputMode="numeric" autoComplete="off" placeholder="MM/DD/YYYY" maxLength={10} value={date} onChange={(e) => { const v = e.target.value; setDate((cur) => formatTypedDate(cur, v)); }} aria-invalid={badDate || undefined} />
         </label>
       )}
       {badDate ? <p className="rr-fight-note" role="alert">Enter the date as MM/DD/YYYY.</p> : null}

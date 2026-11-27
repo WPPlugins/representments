@@ -42,6 +42,7 @@ class Representments_Migrate {
 		'autofile_stopped',
 		'schedule_version',
 		'marlo',
+		'terms_version',
 	);
 
 	/** Old prefix, read only by this migration and by uninstall. */

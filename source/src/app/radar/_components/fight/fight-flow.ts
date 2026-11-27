@@ -70,6 +70,32 @@ export const QUESTION_FILLS: Readonly<Record<string, readonly string[]>> = { shi
 const FILLS_NOTHING = new Set(["no", "no_tracking"]);
 export const answerFills = (picked: string | undefined) => !FILLS_NOTHING.has(picked ?? "");
 
+/**
+ * Answers that give the bank nothing it looks for (Shopify Build 1b, finding
+ * 1). Atlas words every no positively ("No — we have no record of contact"),
+ * so a no is rarely the id "no": it is any choice whose label opens with No,
+ * or one of the ids that say the merchant cannot show it.
+ */
+const GIVES_NOTHING = new Set(["no", "no_record", "not_offered", "neither", "does_not_match", "unknown", "no_tracking", "not_delivered", "none"]);
+
+/** Whether an answered question adds to the meter: a yes does, a no never
+ *  does, and a tick list only when something on it is ticked. `picked` is
+ *  the choice id tapped this visit, "none" for an empty tick list, or
+ *  "saved" for an answer with no choice. */
+export function answerHelps(
+  q: { choices?: ReadonlyArray<{ id: string; label: string }>; saved?: { choice?: string; ticks?: string[] } },
+  picked: string | undefined,
+): boolean {
+  const choice = picked && picked !== "saved" ? picked : q.saved?.choice;
+  if (choice) {
+    if (GIVES_NOTHING.has(choice)) return false;
+    const label = q.choices?.find((c) => c.id === choice)?.label ?? "";
+    return !/^No\b/.test(label);
+  }
+  if (picked === "saved" || picked === undefined) return !(Array.isArray(q.saved?.ticks) && q.saved!.ticks!.length === 0);
+  return true;
+}
+
 /** The mark on a row the merchant's own answer fills, on every screen. */
 export const FROM_ANSWER = "From your answer";
 

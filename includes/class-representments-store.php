@@ -48,7 +48,7 @@ class Representments_Store {
 
 	/** Forgets the connection. */
 	public static function clear(): void {
-		foreach ( array( 'representments_site_id', 'representments_site_secret', 'representments_actor_user_id', 'representments_consent_at' ) as $option ) {
+		foreach ( array( 'representments_site_id', 'representments_site_secret', 'representments_actor_user_id', 'representments_consent_at', 'representments_terms_version' ) as $option ) {
 			delete_option( $option );
 		}
 	}

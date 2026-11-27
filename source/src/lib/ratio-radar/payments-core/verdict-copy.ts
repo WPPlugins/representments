@@ -37,11 +37,24 @@ export function verdictOfAction(action: string | null | undefined): VerdictKey |
   }
 }
 
+/**
+ * The verdict as every screen names it. "Refund" is the engine's key for a
+ * case below the line, never words the merchant reads: founder ruling
+ * 2026-11-24, "i wouldn't say refund i would say low chance of winning".
+ * Fighting such a case stays the merchant's choice.
+ */
+export const VERDICT_LABEL: Record<VerdictKey, string> = {
+  Fight: "Fight",
+  Accept: "Accept",
+  Refund: "Low chance",
+  Covered: "Covered",
+};
+
 /** The heading over a verdict (the Stripe panel). */
 export const VERDICT_HEADING: Record<VerdictKey, string> = {
   Fight: "Fight this chargeback",
   Accept: "Accept this chargeback",
-  Refund: "Refund this payment",
+  Refund: "Low chance of winning",
   Covered: "Nothing to respond to",
 };
 
@@ -49,7 +62,7 @@ export const VERDICT_HEADING: Record<VerdictKey, string> = {
 export const VERDICT_REASON: Record<VerdictKey, string> = {
   Fight: "Fighting is likely to win back more than it costs.",
   Accept: "Fighting is likely to cost more than it wins back, so accepting saves the response fee.",
-  Refund: "Refunding now costs less than fighting it.",
+  Refund: "This has a low chance of winning. Fighting it is still your choice.",
   Covered: "This chargeback is reimbursed, so there is nothing to respond to.",
 };
 
@@ -62,17 +75,39 @@ export const FIGHT_FLOOR_CENTS = 2_500;
 
 /** True when the engine's reason for Accept is the floor, not the cost. */
 function underFloor(verdict: VerdictKey, amountCents: number | null | undefined): boolean {
-  return verdict === "Accept" && amountCents != null && amountCents < FIGHT_FLOOR_CENTS;
+  return (verdict === "Accept" || verdict === "Refund") && amountCents != null && amountCents < FIGHT_FLOOR_CENTS;
 }
 
 /** The Accept reason when the chargeback is under the floor. */
 export const UNDER_FLOOR_REASON = "This chargeback is under $25, too small to be worth a response.";
 
+/**
+ * Founder ruling 2026-11-24 (PR 1207 review M2): under $25 reads "Too small to
+ * fight", whatever the odds. "Low chance" is kept for a case below the odds
+ * line, so the amount alone never makes a case read as a low chance.
+ */
+export const TOO_SMALL_LABEL = "Too small to fight";
+
+/** True when the verdict comes from the $25 floor, not from the odds or the cost. */
+export function isTooSmall(verdict: VerdictKey | null | undefined, amountCents: number | null | undefined): boolean {
+  return verdict != null && underFloor(verdict, amountCents);
+}
+
+/** The verdict's label for one case: VERDICT_LABEL, or "Too small to fight" under the floor. */
+export function verdictLabel(verdict: VerdictKey, amountCents: number | null | undefined): string {
+  return underFloor(verdict, amountCents) ? TOO_SMALL_LABEL : VERDICT_LABEL[verdict];
+}
+
+/** The heading for one case: VERDICT_HEADING, or "Too small to fight" under the floor. */
+export function verdictHeading(verdict: VerdictKey, amountCents: number | null | undefined): string {
+  return underFloor(verdict, amountCents) ? TOO_SMALL_LABEL : VERDICT_HEADING[verdict];
+}
+
 /** Fight's brief when the verdict is not to fight, naming the chargeback. */
 export function notFightingLead(verdict: Exclude<VerdictKey, "Fight">, ref: string, amountCents: number | null | undefined): string {
   if (underFloor(verdict, amountCents)) return `${ref} is under $25, too small to be worth a response.`;
   if (verdict === "Accept") return `Accepting ${ref} costs less than fighting it.`;
-  if (verdict === "Refund") return `Refunding ${ref} costs less than fighting it.`;
+  if (verdict === "Refund") return `${ref} has a low chance of winning. You can still fight it.`;
   return `${ref} is reimbursed, so there is nothing to respond to.`;
 }
 
@@ -120,7 +155,7 @@ export function worthSentence(verdict: VerdictKey, cents: number | null): string
  * alone: its chance and cost played no part.
  */
 export function verdictExplanation(verdict: VerdictKey, chance: number | null, worth: number | null, amountCents: number | null | undefined): string {
-  if (underFloor(verdict, amountCents)) return UNDER_FLOOR_REASON;
+  if (underFloor(verdict, amountCents)) return [UNDER_FLOOR_REASON, chanceSentence(chance)].filter(Boolean).join(" ");
   return [chanceSentence(chance), chance == null ? UNKNOWN_AVERAGE_REASON[verdict] ?? VERDICT_REASON[verdict] : VERDICT_REASON[verdict], worthSentence(verdict, worth)].filter(Boolean).join(" ");
 }
 

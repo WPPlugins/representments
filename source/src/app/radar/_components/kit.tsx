@@ -353,7 +353,7 @@ export const I = {
 /* ==================== prescription column ==================== */
 
 const PILLARS = {
-  fight: { hue: HUE.dispute, label: "Fight" }, refund: { hue: HUE.ratio, label: "Refund to deflect" }, accept: { hue: "var(--color-pd-faint)", label: "Accept" },
+  fight: { hue: HUE.dispute, label: "Fight" }, refund: { hue: HUE.ratio, label: "Low chance or too small" }, accept: { hue: "var(--color-pd-faint)", label: "Accept" },
 } as const;
 
 export function PrescriptionColumn({ kind, items, emptyNote, evidenceFetcher, evidence }: {
@@ -585,7 +585,7 @@ export function RestraintPanel({ playbook }: {
   // label carries the identity.
   const cells: Array<{ k: string; n: number; hue: string }> = [
     { k: "Worth fighting", n: playbook.fight.length, hue: HUE.dispute },
-    { k: "Better to refund", n: deflections, hue: HUE.ratio },
+    { k: "Low chance", n: deflections, hue: HUE.ratio },
     { k: "Let go", n: playbook.accept.length, hue: "var(--color-pd-faint)" },
   ];
   return (
@@ -618,10 +618,10 @@ export function RestraintPanel({ playbook }: {
           </p>
         </div>
         <div className="rr-restraint-side">
-          <Explain k="refundReason" as="div"><div className="rr-label">Why we sometimes say refund</div></Explain>
+          <Explain k="refundReason" as="div"><div className="rr-label">Why some have a low chance</div></Explain>
           <p className="rr-restraint-b" style={{ marginTop: 10 }}>
             {deflections > 0
-              ? "Refund early and the chargeback never counts. Win it and the money comes back, but the chargeback still counts either way."
+              ? "These inquiries have a low chance of winning. Fighting one is still your choice."
               : "These already count against your rate, so accepting them saves you a response you would probably lose."}
           </p>
         </div>

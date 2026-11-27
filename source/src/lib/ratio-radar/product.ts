@@ -18,8 +18,7 @@
  *
  * A fourth tier — Fight, which returns a drafted rebuttal — is live (founder,
  * 2026-10-02 and 2026-10-03). Earlier comments here called it Phase 2; that is
- * retired. See docs/superpowers/plans/2026-08-30-predispute-phase-1-restructure.md
- * for the original plan.
+ * retired.
  */
 
 import { SHOPIFY_NO_CHARGE_PLANS } from "./shopify-no-charge-plans";
@@ -120,9 +119,12 @@ export type RrTierId = "free" | "standard" | "premium";
  * Shopify matches plan names to RR_TIERS[*].label and Stripe matches plan keys,
  * and a mismatch silently downgrades to free (memory: entitlement-rename).
  *
- * These are DISPLAY prices. What a merchant is charged is set on the platform:
- * Shopify Managed Pricing plans and the RADAR_STRIPE_PRICE_* Stripe price ids.
- * Every cell is pinned by pricing.test.ts.
+ * This is the only app price table (one price source, founder 2026-11-25). The
+ * site, Marlo and the apps display it (rrPriceBands), and every charge is built
+ * from it: Shopify through the Billing API (shopify/band-plans.ts), Stripe and
+ * Woo inline at Checkout and by code-made Prices (billing/app-charge.ts). No
+ * price is hand-set in a dashboard. Every cell is pinned by pricing.test.ts,
+ * and one-price-source.test.ts fails if a price is written anywhere else.
  */
 export type RrChannel = "shopify" | "stripe" | "woo";
 export type ShopifyPlanBand = "basic" | "grow" | "advanced" | "plus";
@@ -265,6 +267,40 @@ export function rrMonthlyPriceUsd(tier: RrTierId, key: RrPriceKey): number {
     : ATV_PRICES_USD[key.band][tier];
 }
 
+/**
+ * The band names merchants see, on /apps, /pricing, in Marlo and in the apps.
+ * Shopify bands are named after the Shopify plan; Stripe and WooCommerce after
+ * the average order value.
+ */
+export const RR_BAND_LABELS: Record<ShopifyPlanBand | AtvBand, string> = {
+  basic: "Basic",
+  grow: "Grow",
+  advanced: "Advanced",
+  plus: "Plus",
+  under_100: "Under $100",
+  "100_to_500": "$100 to $500",
+  over_500: "Over $500",
+};
+
+const SHOPIFY_BANDS: ShopifyPlanBand[] = ["basic", "grow", "advanced", "plus"];
+const ATV_BANDS: AtvBand[] = ["under_100", "100_to_500", "over_500"];
+
+/** The bands of a channel, lowest first. */
+export function rrBands(channel: RrChannel): Array<ShopifyPlanBand | AtvBand> {
+  return channel === "shopify" ? [...SHOPIFY_BANDS] : [...ATV_BANDS];
+}
+
+/** One band as every display shows it: its name and its monthly Decide and Fight prices. */
+export type RrPriceBand = { id: ShopifyPlanBand | AtvBand; band: string; decide: number; fight: number };
+
+/** Every band of a channel with its monthly prices, lowest first. The only list the site reads. */
+export function rrPriceBands(channel: RrChannel): RrPriceBand[] {
+  return rrBands(channel).map((id) => {
+    const key = { channel, band: id } as RrPriceKey;
+    return { id, band: RR_BAND_LABELS[id], decide: rrMonthlyPriceUsd("standard", key), fight: rrMonthlyPriceUsd("premium", key) };
+  });
+}
+
 /** Annual price (whole year), 10x monthly. null for Measure, which has no purchase. */
 export function rrAnnualPriceUsd(tier: RrTierId, key: RrPriceKey): number | null {
   if (tier === "free") return null;
@@ -305,10 +341,9 @@ export interface RrTier {
  * operator instruction to sell Fight rather than announce it: it is listed on
  * both marketplaces and the site describes it as shipped.
  *
- * **The plan has to exist on the platform before this is true of a purchase.**
- * A Shopify Managed Pricing plan named exactly `Fight` and a Stripe price both
- * have to be configured, or the card offers a tier the platform cannot sell.
- * Anything that lists purchasable plans must read SELLABLE_TIERS, never
+ * Every channel charges a listed tier from this file's price table (Shopify's
+ * Billing API, Stripe and Woo Checkout), so no platform plan has to be set up
+ * by hand before a tier is sellable. Anything that lists purchasable plans must read SELLABLE_TIERS, never
  * Object.keys(RR_TIERS).
  */
 export const SELLABLE_TIERS: RrTierId[] = ["free", "standard", "premium"];

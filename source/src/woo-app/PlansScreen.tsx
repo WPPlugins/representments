@@ -3,6 +3,7 @@ import { useState } from "react";
 import { SkinBand } from "@/app/radar/_skin/SkinBand";
 import { rrDefaultPriceKey, rrMonthlyPriceUsd } from "@/lib/ratio-radar/product";
 import { rest, type Quote, type StoreRead } from "./data";
+import { ConsentScreen } from "./ConsentScreen";
 import { ExplainButton } from "@/app/radar/_components/explain-sections";
 import { ExplainSlot } from "@/app/radar/_components/marlo-card";
 import { ATV_NAMES } from "@/app/radar/_components/MeasureView";
@@ -35,21 +36,12 @@ const monthly = (n: number) => `$${n} a month, no commission`;
 
 export function PlansScreen({ quote, read, onChange }: { quote: Quote | null; read: StoreRead; onChange: () => void }) {
   const [annual, setAnnual] = useState(false);
-  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function connect() {
-    const res = await rest<{ code?: string }>("connect", { method: "POST", body: JSON.stringify({ referralCode: code }) });
-    if (!res.ok && res.json?.code === "representments_account_changed") {
-      return setError("This address is connected under a different WooPayments account. Email hello@representments.com and we will move it for you.");
-    }
-    if (!res.ok) return setError("We could not connect this site. Try again in a moment.");
-    onChange();
-  }
   async function choose(plan: "decide" | "fight") {
     const res = await rest<{ url?: string; existing?: boolean; same?: boolean; error?: string }>("checkout", {
       method: "POST",
-      body: JSON.stringify({ plan, interval: annual ? "annual" : "monthly", referralCode: code }),
+      body: JSON.stringify({ plan, interval: annual ? "annual" : "monthly" }),
     });
     // A paying store's plan changes in place. It goes to a page only when the
     // change needs paying for there.
@@ -83,11 +75,7 @@ export function PlansScreen({ quote, read, onChange }: { quote: Quote | null; re
         : marloPlans({ band: null, decide: `$${rrMonthlyPriceUsd("standard", rrDefaultPriceKey("woo"))}`, fight: `$${rrMonthlyPriceUsd("premium", rrDefaultPriceKey("woo"))}` })} />
       <SkinBand note={COPY.under} facts={quote && quote.plan !== "free" ? [{ label: "Your plan", value: quote.plan === "premium" ? "Fight" : "Decide" }] : []} />
       {!read.connected ? (
-        <div className="rep-stack">
-          <p className="rep-mute">Connecting sends your site address, your email and your WooPayments account id to representments.com, and then your average order value once a day to set your price.</p>
-          <input className="rep-field" aria-label="Partner code" placeholder="Partner code" value={code} onChange={(e) => setCode(e.target.value)} />
-          <button type="button" className="rep-cta" onClick={connect}>Connect this store</button>
-        </div>
+        <ConsentScreen onConnected={onChange} onError={setError} />
       ) : (
         <div className="rep-interval">
           <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>

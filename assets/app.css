@@ -352,6 +352,9 @@
   :where(#representments-app) .row-1 {
     grid-row: 1;
   }
+  :where(#representments-app) .row-2 {
+    grid-row: 2;
+  }
   :where(#representments-app) .row-7 {
     grid-row: 7;
   }
@@ -7027,6 +7030,32 @@
 :where(#representments-app) [data-rep-skin] .rep-switch input:disabled {
   cursor: default;
 }
+:where(#representments-app) [data-rep-skin] .rep-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #08060f;
+  cursor: pointer;
+}
+:where(#representments-app) [data-rep-skin] .rep-consent input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 2px 0 0;
+  accent-color: #08060f;
+  cursor: pointer;
+}
+:where(#representments-app) [data-rep-skin] .rep-consent a {
+  color: #08060f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:where(#representments-app) [data-rep-skin] .rep-cta:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
 :where(#representments-app) [data-rep-skin] .rep-field {
   color: #08060f;
   border: 1px solid rgba(8, 6, 15, 0.14);
@@ -8559,6 +8588,16 @@
   display: grid;
   gap: 10px;
   margin-top: 24px;
+}
+:where(#representments-app) .s16-fmain {
+  overflow: clip;
+}
+:where(#representments-app) .s16-fmain .s16-fnav {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fff;
+  padding: 12px 0;
 }
 :where(#representments-app) .s16-wide {
   display: block;

@@ -63,7 +63,7 @@
 
   // src/woo-app/main.tsx
   init_define_process_env();
-  var import_react23 = __toESM(require_react());
+  var import_react24 = __toESM(require_react());
   var import_client = __toESM(require_client());
 
   // src/woo-app/data.ts
@@ -850,6 +850,9 @@
   function buildBody(disputeId) {
     return { disputeId };
   }
+  function holdBody(b) {
+    return { disputeId: b.disputeId, hold: b.hold };
+  }
   function letterForm(f2) {
     const form = new FormData();
     form.append(FORM_FIELD.disputeId, f2.disputeId);
@@ -884,7 +887,7 @@
     const op = input.slice(base.length);
     if (op.startsWith("list")) {
       await call(`${base}open`, { method: "POST", body: JSON.stringify(wooOpenBody({ scope: "list" })) });
-    } else if (op.startsWith("dispute")) {
+    } else if (op.startsWith("dispute") && (init.method ?? "GET").toUpperCase() === "GET") {
       const id = readDisputeQuery(input);
       if (!id) {
         return new Response(JSON.stringify({ code: "missing_dispute" }), { status: 400, headers: { "content-type": "application/json" } });
@@ -1108,21 +1111,34 @@
 
   // src/lib/ratio-radar/payments-core/verdict-copy.ts
   init_define_process_env();
+  var VERDICT_LABEL = {
+    Fight: "Fight",
+    Accept: "Accept",
+    Refund: "Low chance",
+    Covered: "Covered"
+  };
   var VERDICT_REASON = {
     Fight: "Fighting is likely to win back more than it costs.",
     Accept: "Fighting is likely to cost more than it wins back, so accepting saves the response fee.",
-    Refund: "Refunding now costs less than fighting it.",
+    Refund: "This has a low chance of winning. Fighting it is still your choice.",
     Covered: "This chargeback is reimbursed, so there is nothing to respond to."
   };
   var FIGHT_FLOOR_CENTS = 2500;
   function underFloor(verdict, amountCents) {
-    return verdict === "Accept" && amountCents != null && amountCents < FIGHT_FLOOR_CENTS;
+    return (verdict === "Accept" || verdict === "Refund") && amountCents != null && amountCents < FIGHT_FLOOR_CENTS;
   }
   var UNDER_FLOOR_REASON = "This chargeback is under $25, too small to be worth a response.";
+  var TOO_SMALL_LABEL = "Too small to fight";
+  function isTooSmall(verdict, amountCents) {
+    return verdict != null && underFloor(verdict, amountCents);
+  }
+  function verdictLabel(verdict, amountCents) {
+    return underFloor(verdict, amountCents) ? TOO_SMALL_LABEL : VERDICT_LABEL[verdict];
+  }
   function notFightingLead(verdict, ref, amountCents) {
     if (underFloor(verdict, amountCents)) return `${ref} is under $25, too small to be worth a response.`;
     if (verdict === "Accept") return `Accepting ${ref} costs less than fighting it.`;
-    if (verdict === "Refund") return `Refunding ${ref} costs less than fighting it.`;
+    if (verdict === "Refund") return `${ref} has a low chance of winning. You can still fight it.`;
     return `${ref} is reimbursed, so there is nothing to respond to.`;
   }
   function typeChance(p) {
@@ -1143,7 +1159,7 @@
     return `On average, fighting is worth ${USD2.format(cents / 100)}.`;
   }
   function verdictExplanation(verdict, chance, worth, amountCents) {
-    if (underFloor(verdict, amountCents)) return UNDER_FLOOR_REASON;
+    if (underFloor(verdict, amountCents)) return [UNDER_FLOOR_REASON, chanceSentence(chance)].filter(Boolean).join(" ");
     return [chanceSentence(chance), chance == null ? UNKNOWN_AVERAGE_REASON[verdict] ?? VERDICT_REASON[verdict] : VERDICT_REASON[verdict], worthSentence(verdict, worth)].filter(Boolean).join(" ");
   }
   var UNKNOWN_AVERAGE_REASON = {
@@ -1421,14 +1437,34 @@
   var sum = (rows) => rows.reduce((n, r) => n + r.amountCents, 0);
   var isAre = (rows) => rows.length === 1 ? "is" : "are";
   function verdictMix(rows) {
-    const order = ["Fight", "Refund", "Accept"];
-    const parts = order.map((v) => ({ v, n: rows.filter((r) => r.verdict === v).length })).filter((p) => p.n > 0);
+    const bucket = (r) => r.verdict == null ? null : isTooSmall(r.verdict, r.amountCents) ? "Small" : r.verdict === "Refund" ? "Low" : r.verdict === "Fight" || r.verdict === "Accept" ? r.verdict : null;
+    const order = ["Fight", "Low", "Small", "Accept"];
+    const parts = order.map((v) => ({ v, n: rows.filter((r) => bucket(r) === v).length })).filter((p) => p.n > 0);
+    const state = (v, n, alone) => {
+      const what = v === "Low" ? "a low chance of winning" : "too small to fight";
+      const verb = v === "Low" ? n === 1 ? "has" : "have" : n === 1 ? "is" : "are";
+      const who = alone ? n === 1 ? "It" : n === 2 ? "Both" : `All ${word(n)}` : n === 1 ? "One" : `${word(n).charAt(0).toUpperCase()}${word(n).slice(1)}`;
+      return `${who} ${verb} ${what}.`;
+    };
     if (parts.length === 1) {
       const { v, n } = parts[0];
+      if (v === "Low" || v === "Small") return state(v, n, true);
       return n === 1 ? `${v} it.` : n === 2 ? `${v} both.` : `${v} all ${word(n)}.`;
     }
-    const text = parts.map((p) => `${p.v.toLowerCase()} ${word(p.n)}`).join(", ");
-    return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+    const acts = parts.filter((p) => p.v === "Fight" || p.v === "Accept").map((p) => `${p.v.toLowerCase()} ${word(p.n)}`).join(", ");
+    const notes = parts.filter((p) => p.v === "Low" || p.v === "Small").map((p) => state(p.v, p.n, false)).join(" ");
+    if (!acts) return notes;
+    return `${acts.charAt(0).toUpperCase()}${acts.slice(1)}.${notes ? ` ${notes}` : ""}`;
+  }
+  function dueWhen(days) {
+    if (days <= 0) return "today";
+    return days === 1 ? "tomorrow" : `in ${days} days`;
+  }
+  function firstDueLine(rows) {
+    const days = rows.map((r) => r.days).filter((d) => d != null && d >= 0);
+    if (days.length === 0) return null;
+    const when = dueWhen(Math.min(...days));
+    return rows.length === 1 ? `due ${when}` : `the first is due ${when}`;
   }
   function firstDue(rows, now, timeZone) {
     const first = dueNext(rows, now, Number.MAX_SAFE_INTEGER, timeZone)[0];
@@ -1437,6 +1473,11 @@
     if (d.days <= 0) return "The first is due today.";
     return d.days === 1 ? "The first is due tomorrow." : `The first is due in ${d.days} days.`;
   }
+  function soonLead(rows, now, timeZone) {
+    const first = Math.min(...rows.map((r) => daysLeft(r.dueBy, now, timeZone)?.days ?? Number.MAX_SAFE_INTEGER));
+    const head = `${subject(rows)} worth ${dollars(sum(rows))}`;
+    return rows.length === 1 ? `${head} is due ${dueWhen(first)}.` : `${head} are due, the first ${dueWhen(first)}.`;
+  }
   function actionSentence(rows, now, timeZone) {
     const p = pickAction(rows, now, timeZone);
     switch (p.branch) {
@@ -1444,7 +1485,7 @@
         return { lead: "No chargebacks need you right now.", next: null, urgent: false };
       case "soon":
         return {
-          lead: `${subject(p.rows)} worth ${dollars(sum(p.rows))} ${isAre(p.rows)} due in the next ${URGENT_DAYS} days.`,
+          lead: soonLead(p.rows, now, timeZone),
           next: p.rows.every((r) => r.verdict != null) ? verdictMix(p.rows) : "Respond before the deadline.",
           urgent: true
         };
@@ -1524,7 +1565,7 @@
     const xs = soon.length > 0 ? soon : fights;
     const one = xs.every((r) => r.reason === xs[0].reason) ? CLAIM_NOUN[xs[0].reason] : void 0;
     if (one) return xs.length === 1 ? `Fight the ${one[0]}` : `Fight the ${xs.length} ${one[1]}`;
-    if (soon.length > 0) return xs.length === 1 ? "Fight the one due in 5 days" : `Fight the ${xs.length} due in 5 days`;
+    if (soon.length > 0) return xs.length === 1 ? xs[0].days != null ? `Fight the one due ${dueWhen(xs[0].days)}` : "Fight the one due soonest" : `Fight the ${xs.length} due soonest`;
     return xs.length === 1 ? "Fight the chargeback" : `Fight all ${xs.length} chargebacks`;
   }
 
@@ -1798,6 +1839,17 @@
   var QUESTION_FILLS = { shipment: ["tracking", "delivery"] };
   var FILLS_NOTHING = /* @__PURE__ */ new Set(["no", "no_tracking"]);
   var answerFills = (picked) => !FILLS_NOTHING.has(picked ?? "");
+  var GIVES_NOTHING = /* @__PURE__ */ new Set(["no", "no_record", "not_offered", "neither", "does_not_match", "unknown", "no_tracking", "not_delivered", "none"]);
+  function answerHelps(q, picked) {
+    const choice = picked && picked !== "saved" ? picked : q.saved?.choice;
+    if (choice) {
+      if (GIVES_NOTHING.has(choice)) return false;
+      const label = q.choices?.find((c) => c.id === choice)?.label ?? "";
+      return !/^No\b/.test(label);
+    }
+    if (picked === "saved" || picked === void 0) return !(Array.isArray(q.saved?.ticks) && q.saved.ticks.length === 0);
+    return true;
+  }
   var FROM_ANSWER = "From your answer";
   function markedEvidence(elements, filled, o) {
     return fightEvidence(elements, o).map((r) => {
@@ -1951,11 +2003,11 @@
       working: { main: "Respond by {time} on {date}, {daysLabel}. A deadline later today shows as due today." }
     },
     20: {
-      text: { main: "Fight means we recommend sending a response. A chargeback of $25 or more is marked Fight when, on average, fighting wins back more than the response fee costs. It is marked Accept instead when a response can't include what the card network asks for on that kind of chargeback. Until you open it in Fight, we can't check that, so it shows no recommendation yet. Any other chargeback is marked Accept. An inquiry is marked Refund when it is under $25 or our estimate gives it less than an even chance, and Fight otherwise, after the same check." },
+      text: { main: "Fight means we recommend sending a response. A chargeback of $25 or more is marked Fight when, on average, fighting wins back more than the response fee costs. It is marked Accept instead when a response can't include what the card network asks for on that kind of chargeback. Until you open it in Fight, we can't check that, so it shows no recommendation yet. Any other chargeback is marked Accept. An inquiry is marked Low chance when our estimate gives it less than an even chance, and Fight otherwise, after the same check. A chargeback or inquiry under $25 is marked Too small to fight, whatever its chance. You can still fight one marked Low chance or Too small to fight." },
       working: {
-        chargebackUnder: "{amount}: under $25, so: Accept.",
+        chargebackUnder: "{amount}: under $25, so: Too small to fight.",
         chargebackOver: "{amount}: $25 or more. On average, fighting wins back more than the fee {yesno}. So: {verdict}. Our estimate uses our rules for this kind of chargeback, past results, and what we found on the order.",
-        inquiryUnder: "{amount}: under $25, so: Refund. The even-chance test is not needed.",
+        inquiryUnder: "{amount}: under $25, so: Too small to fight. The even-chance test is not needed.",
         inquiryOver: "{amount}: $25 or more. Our estimate gives it at least an even chance {yesno}. So: {verdict}.",
         blocked: "{amount}: $25 or more, and fighting wins back more than the fee on average. A response can't include what the card network asks for here, so: Accept.",
         unchecked: "{amount}: not checked yet. Open it in Fight to see whether a response can be sent."
@@ -1987,12 +2039,12 @@
     },
     26: {
       text: {
-        both: "Of your open chargebacks and inquiries, {fights} are marked Fight and {others} are marked refund or accept. The purple part of the bar is the ones to fight, and the grey part is the rest, including any with no recommendation yet.",
+        both: "Of your open chargebacks and inquiries, {fights} are marked Fight and {others} are marked Low chance, Too small to fight or Accept. The purple part of the bar is the ones to fight, and the grey part is the rest, including any with no recommendation yet.",
         noOthers: "Of your open chargebacks and inquiries, {fights} are marked Fight. The purple bar is the ones to fight.",
         noOthersGrey: "Of your open chargebacks and inquiries, {fights} are marked Fight. The purple bar is the ones to fight. The grey part is the ones with no recommendation yet.",
-        noFights: "None of your open chargebacks and inquiries is marked Fight, and {others} are marked refund or accept. The grey bar is the rest."
+        noFights: "None of your open chargebacks and inquiries is marked Fight, and {others} are marked Low chance, Too small to fight or Accept. The grey bar is the rest."
       },
-      working: { main: "Fight {fights}, refund or accept {others}." }
+      working: { main: "Fight {fights}, the rest {others}." }
     },
     27: {
       text: {
@@ -2056,7 +2108,8 @@
     offline: "You're offline, so I can't load this explanation. It will load when you're back online.",
     timeout: "This explanation is taking too long to load. Try again in a moment.",
     higherDecide: "Decide tells you whether to fight or accept each chargeback.",
-    higherFight: "Fight sends a response to every chargeback you choose to fight, and you keep everything you win.",
+    // Founder 2026-11-24: the merchant presses send (0.2.7), so "Fight sends" was untrue.
+    higherFight: "With Fight, you send a response to every chargeback you choose to fight, and you keep everything you win.",
     higherButton: "See plans",
     hold: HOLD_LINE
   };
@@ -2974,7 +3027,7 @@
     }
     if (r.verdict === "Refund" && under) return c("inquiryUnder");
     if (r.verdict === "Fight" && !under) return c("inquiryOver", { ...amount, yesno: "yes", verdict: "Fight" });
-    if (r.verdict === "Refund" && !under) return c("inquiryOver", { ...amount, yesno: "no", verdict: "Refund" });
+    if (r.verdict === "Refund" && !under) return c("inquiryOver", { ...amount, yesno: "no", verdict: "Low chance" });
     return hold("R20");
   }
   var network = (r) => r.network ? card(36, { network: r.network }) : hold("R36");
@@ -3351,16 +3404,16 @@
   var decideHref = (base, id) => `${base}/decide?case=${encodeURIComponent(id)}`;
   function RowAction({ r, basePath }) {
     if (r.verdict === "Fight") return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-act", href: fightHref(basePath, r.id), children: "Fight" });
-    if (r.verdict) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-act", href: decideHref(basePath, r.id), children: r.verdict });
+    if (r.verdict) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-act", href: decideHref(basePath, r.id), children: verdictLabel(r.verdict, r.amountCents) });
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-act", href: decideHref(basePath, r.id), children: "View" });
   }
   function BriefActions({ m, basePath, fightLabel }) {
     const fight = m.open.find((r) => r.verdict === "Fight");
-    const refund = m.open.find((r) => r.verdict === "Refund");
+    const refund = m.open.find((r) => r.verdict === "Refund" && !isTooSmall(r.verdict, r.amountCents));
     if (!fight && !refund) return null;
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
       fight ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-pri rr-btn-purple", href: fightHref(basePath, fight.id), children: fightLabel ?? `Fight ${fight.ref}` }) : null,
-      refund ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-sec", href: decideHref(basePath, refund.id), children: `Refund ${refund.ref}` }) : null
+      refund ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Link, { className: "s16-sec", href: decideHref(basePath, refund.id), children: `Low chance: ${refund.ref}` }) : null
     ] });
   }
   var STAND_COLOURS = { needs: RED, waiting: "#A55BF0", won: "#5B00B0", lost: "#98A2B3", notFought: "#E4E7EC" };
@@ -3370,11 +3423,11 @@
   }
   function DecidePeriod({ bundle, channel }) {
     const m = useModel(bundle, channel);
+    const due = firstDueLine(m.open);
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "s16-range", children: [
       m.open.length.toLocaleString("en-US"),
-      " open \xB7 ",
-      m.dueSoon.count.toLocaleString("en-US"),
-      " due in 5 days"
+      " open",
+      due ? ` \xB7 ${due}` : ""
     ] });
   }
   function OverviewStageAInner({ bundle, channel, basePath }) {
@@ -3568,7 +3621,7 @@
                 /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Logo, { name: r.network }) }),
                 /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { children: r.ref }),
                 /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(DaysLeft, { r }) }),
-                m.hasPlaybook ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "s16-c-rec", children: r.verdict ?? "" }) : null,
+                m.hasPlaybook ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "s16-c-rec", children: r.verdict ? verdictLabel(r.verdict, r.amountCents) : "" }) : null,
                 /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "s16-n s16-c-act", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(RowAction, { r, basePath }) })
               ] }, r.id)) })
             ] }) }),
@@ -3861,7 +3914,7 @@
               "Fight ",
               fights.length
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: refunds.length > 0 ? `Refund or accept ${refunds.length}` : "" })
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: refunds.length > 0 ? `The rest ${refunds.length}` : "" })
           ] })
         ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(ExplainSlot, { section: "decide-lead", items: () => decideLead({ worth: worthTotal > 0, fights: fights.length, others: refunds.length, unrecommended: rows.length - fights.length - refunds.length, open: rows.length }) })
@@ -3915,7 +3968,7 @@
               ] }) })
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Card, { title: "Where to focus", sub: "Each dot is an open chargeback. Bigger dots mean more money. Purple means fight, grey means refund or accept.", testid: "focus", marlo: focus, children: plotted ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s16-cb", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Focus, { rows, sel, onPick: setSelId }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s16-empty", children: "This chart places each chargeback by the average chance of winning its type. None of your open chargebacks has one yet, so there is nothing to plot." }) })
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Card, { title: "Where to focus", sub: "Each dot is an open chargeback. Bigger dots mean more money. Purple means fight, grey means the rest.", testid: "focus", marlo: focus, children: plotted ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s16-cb", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Focus, { rows, sel, onPick: setSelId }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s16-empty", children: "This chart places each chargeback by the average chance of winning its type. None of your open chargebacks has one yet, so there is nothing to plot." }) })
         ] }),
         sel ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Detail, { r: sel, m, bundle, basePath, gates }) : null
       ] })
@@ -3939,7 +3992,7 @@
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("text", { x: (L + Rr) / 2, y: B + 42, textAnchor: "middle", children: "Average chance of winning for the chargeback type" }),
       rows.filter((r) => r.chance != null).map((r) => {
         const rad = 6 + 12 * Math.sqrt(r.amountCents / top);
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("g", { style: { cursor: "pointer" }, onClick: () => onPick(r.id), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { cx: X(r.chance), cy: Y(r.amountCents), r: rad, fill: r.verdict === "Fight" ? "rgba(122,0,230,.85)" : "#98A2B3", stroke: r === sel ? "#101828" : "#fff", strokeWidth: "2", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("title", { children: `${r.ref} \xB7 ${usd(r.amountCents)} \xB7 ${Math.round(r.chance * 100)}% \xB7 ${r.verdict ?? ""}` }) }) }, r.id);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("g", { style: { cursor: "pointer" }, onClick: () => onPick(r.id), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { cx: X(r.chance), cy: Y(r.amountCents), r: rad, fill: r.verdict === "Fight" ? "rgba(122,0,230,.85)" : "#98A2B3", stroke: r === sel ? "#101828" : "#fff", strokeWidth: "2", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("title", { children: `${r.ref} \xB7 ${usd(r.amountCents)} \xB7 ${Math.round(r.chance * 100)}% \xB7 ${r.verdict ? verdictLabel(r.verdict, r.amountCents) : ""}` }) }) }, r.id);
       })
     ] });
   }
@@ -4490,7 +4543,7 @@
   };
   var PILLARS = {
     fight: { hue: HUE.dispute, label: "Fight" },
-    refund: { hue: HUE.ratio, label: "Refund to deflect" },
+    refund: { hue: HUE.ratio, label: "Low chance or too small" },
     accept: { hue: "var(--color-pd-faint)", label: "Accept" }
   };
   function Wordmark({ height = 20, ink = "var(--color-pd-ink)", period }) {
@@ -4969,7 +5022,7 @@
           isFree ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("section", { className: "rr-panel mt-6 p-8 md:p-10", "data-testid": "decide-upsell", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "max-w-[56ch]", children: [
             /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "rr-label", children: "Decide" }),
             /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h2", { className: "rr-display text-[clamp(21px,2.2vw,28px)] leading-tight mt-2", children: "Decide tells you what to do with every chargeback." }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "mt-3 rr-body text-[18px] leading-relaxed text-[var(--color-pd-soft)]", children: "When a chargeback arrives, Decide gives you a recommendation and the reasoning for it: fight, refund or drop, your odds of winning, and the evidence that chargeback type turns on. Win a chargeback and you keep every dollar of it." }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "mt-3 rr-body text-[18px] leading-relaxed text-[var(--color-pd-soft)]", children: "When a chargeback arrives, Decide gives you a recommendation and the reasoning for it: fight or drop, a warning when the chance of winning is low, your odds of winning, and the evidence that chargeback type turns on. Win a chargeback and you keep every dollar of it." }),
             upgradeUrl ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("a", { href: upgradeUrl, target: "_top", className: "rr-btn rr-btn-purple mt-6", "data-cta": "secondary", children: "See plans" }) : null
           ] }) }) : null,
           isDecide ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(FightTeaser, { upgradeUrl }) : null
@@ -5174,7 +5227,7 @@
           title: "Decide",
           subtitle: "A recommendation on every open chargeback.",
           onRefresh,
-          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(LockedScreen, { needs: "standard", what: "Every chargeback gets a recommendation: fight, refund, or let go.", upgradeUrl })
+          children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(LockedScreen, { needs: "standard", what: "Every chargeback gets a recommendation: fight or let go, with a warning when the chance of winning is low.", upgradeUrl })
         }
       );
     }
@@ -5445,11 +5498,11 @@
     },
     {
       q: "Should I fight every chargeback?",
-      a: "No. Fighting one you will probably lose costs you a fee and an afternoon. We work out what each chargeback is worth and tell you which to fight, which to refund, and which to let go, with the reason for each. On Fight, it drafts the response for each chargeback you fight."
+      a: "No. Fighting one you will probably lose costs you a fee and an afternoon. We work out what each chargeback is worth and tell you which to fight, which have a low chance of winning, and which to let go, with the reason for each. On Fight, it drafts the response for each chargeback you fight."
     },
     {
       q: "What are Recovered Dollars?",
-      a: "The money you kept by following the advice: chargebacks you fought and won, plus the fees you dodged by refunding early. Nothing is counted until it actually happens, so it is a record of real money, not a forecast."
+      a: "The money you kept by following the advice: chargebacks you fought and won, plus the fees you saved on chargebacks you let go. Nothing is counted until it actually happens, so it is a record of real money, not a forecast."
     },
     {
       q: "Does representments.com act on my orders?",
@@ -5863,6 +5916,14 @@
     downloadFailed: "We couldn't prepare your file. Try again in a moment.",
     // Approved by the founder, 2026-11-17.
     saveFailed: "We couldn't save that. Try again.",
+    // Item 8, the merchant's "don't file" mark. Approved by the founder when PR #1213 was released.
+    holdButton: "Don't file this chargeback",
+    holdOn: "We won't send a response to this chargeback. You can still send one yourself before the due date.",
+    holdUndo: "Undo",
+    // Item 8, Decide says to accept. Approved by the founder, 2026-11-25 (PR #1219).
+    decideAcceptOn: "Decide says to accept this one, so it won't be sent automatically.",
+    // Item 8, Decide says to refund. Approved by the founder, 2026-11-25 (PR #1219).
+    decideRefundOn: "Decide says to refund this one, so it won't be sent automatically.",
     // Approved by the founder, 2026-11-17.
     buildFailed: "We couldn't build your response. Try again.",
     // Approved by the founder, 2026-11-17.
@@ -6079,6 +6140,15 @@
     if (day.getUTCMonth() !== m - 1 || day.getUTCDate() !== d) return null;
     return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
+  function formatTypedDate(prev, next) {
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(next.trim())) return next.trim();
+    let d = next.replace(/\D/g, "").slice(0, 8);
+    if (prev.endsWith("/") && next === prev.slice(0, -1)) d = d.slice(0, -1);
+    let out = d.slice(0, 2);
+    if (d.length >= 2) out += "/" + d.slice(2, 4);
+    if (d.length >= 4) out += "/" + d.slice(4, 8);
+    return out;
+  }
   function parseTypedTime(raw) {
     const t = /^(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?$/i.exec(raw.trim());
     if (!t) return null;
@@ -6203,7 +6273,10 @@
       ] }),
       needs.includes("date") && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("label", { className: "rr-fight-field", children: [
         "Date",
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("input", { type: "text", inputMode: "numeric", autoComplete: "off", placeholder: "MM/DD/YYYY", maxLength: 10, value: date, onChange: (e) => setDate(e.target.value), "aria-invalid": badDate || void 0 })
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("input", { type: "text", inputMode: "numeric", autoComplete: "off", placeholder: "MM/DD/YYYY", maxLength: 10, value: date, onChange: (e) => {
+          const v = e.target.value;
+          setDate((cur) => formatTypedDate(cur, v));
+        }, "aria-invalid": badDate || void 0 })
       ] }),
       badDate ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { className: "rr-fight-note", role: "alert", children: "Enter the date as MM/DD/YYYY." }) : null,
       needs.includes("time") && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("label", { className: "rr-fight-field", children: [
@@ -6689,7 +6762,7 @@
           !result.updatePending && result.answersChanged ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { className: "rr-fight-note", children: copy.answersChanged }) : null,
           result.letterText.trim() ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "rep-lettertext", children: result.letterText }) : null,
           channel !== "shopify" || placed && !pastDue ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { children: copy.fileNote }) : null,
-          result.checklist.steps.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "rr-fight-checklist", children: [
+          result.checklist.steps.length > 0 && !(flow && channel === "shopify") && /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "rr-fight-checklist", children: [
             /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("h4", { children: copy.checklistHeading }),
             result.checklist.intro ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { children: result.checklist.intro }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("h5", { children: result.checklist.uploadHeading }),
@@ -6789,7 +6862,7 @@
     return `Answer the ${open} ${open === 1 ? "question" : "questions"} still open, then prepare your response.`;
   }
   var twoChoice = (q) => q.shape === "choice" && (q.choices?.length ?? 0) === 2 && !q.choices.some((c) => c.needs?.length || c.fields?.length);
-  function FightFlow({ c, channel, orderWord, next, basePath, now, fixture, startStep = 1, onSent, gates = { usd: false, zone: false } }) {
+  function FightFlow({ c, channel, orderWord, next, basePath, now, fixture, startStep = 1, onSent, onHoldChange, gates = { usd: false, zone: false } }) {
     const [step, setStep] = (0, import_react17.useState)(Math.min(5, Math.max(1, startStep)));
     const [qi, setQi] = (0, import_react17.useState)(0);
     const [session, setSession] = (0, import_react17.useState)(fixture ? { blocked: [], missingBusiness: [], questions: fixture.questions, ready: true } : null);
@@ -6799,6 +6872,12 @@
     const [error, setError] = (0, import_react17.useState)(null);
     const [sentAt, setSentAt] = (0, import_react17.useState)(startStep >= 5 ? now.toISOString() : null);
     const [held, setHeld] = (0, import_react17.useState)(false);
+    const [hold2, setHold] = (0, import_react17.useState)(void 0);
+    const [holdBusy, setHoldBusy] = (0, import_react17.useState)(false);
+    const [holdError, setHoldError] = (0, import_react17.useState)(false);
+    const [decideAccept, setDecideAccept] = (0, import_react17.useState)(false);
+    const [decideRefund, setDecideRefund] = (0, import_react17.useState)(false);
+    const [placed, setPlaced] = (0, import_react17.useState)(false);
     const [bizAsked, setBizAsked] = (0, import_react17.useState)([]);
     const [changed, setChanged] = (0, import_react17.useState)(false);
     const [recheck, setRecheck] = (0, import_react17.useState)(void 0);
@@ -6827,6 +6906,13 @@
             setSentAt(null);
             return;
           }
+          if (typeof body2.hold === "boolean") {
+            setHold(body2.hold);
+            onHoldChange?.(c.id, body2.hold);
+          }
+          setDecideAccept(body2.decideAccept === true);
+          setDecideRefund(body2.decideRefund === true);
+          setPlaced(body2.placed === true);
           if (body2.recheck !== void 0) setRecheck(body2.recheck);
           if (body2.session) {
             setSession(body2.session);
@@ -6868,13 +6954,14 @@
     const asking = [...bizQuestions, ...questions];
     const answeredIds = /* @__PURE__ */ new Set([...questions.filter((q) => q.answered).map((q) => q.id), ...fixture ? Object.keys(picked).filter((id) => !isBusinessQuestion(id)) : []]);
     const answered2 = questions.filter((q) => answeredIds.has(q.id)).length;
-    const helped = questions.filter((q) => answeredIds.has(q.id) && picked[q.id] !== "no").length;
+    const helps = (q) => answeredIds.has(q.id) && answerHelps(q, picked[q.id]);
+    const helped = questions.filter(helps).length;
     const rows = (0, import_react17.useMemo)(() => fightEvidence(c.evidence.length > 0 ? c.evidence : readEvidence ?? [], { channel, deliveredAt: c.deliveredAt }), [c, channel, readEvidence]);
     const covers = new Map(questions.filter((q) => q.covers).map((q) => [q.covers, q]));
     const coverMode = covers.size > 0;
     const fromAnswer = (r) => {
       const q = r.state === "missing" ? covers.get(r.id) : void 0;
-      if (q) return answeredIds.has(q.id) && picked[q.id] !== "no" ? "yes" : answeredIds.has(q.id) ? "no" : "open";
+      if (q) return helps(q) ? "yes" : answeredIds.has(q.id) ? "no" : "open";
       if (!coverMode && r.state === "missing" && questions.some((lq) => (QUESTION_FILLS[lq.id] ?? []).includes(r.id) && answeredIds.has(lq.id) && answerFills(picked[lq.id]))) return "yes";
       return null;
     };
@@ -6898,6 +6985,23 @@
         setError(null);
       } catch {
         setError(copy.saveFailed);
+      }
+    }
+    async function saveHold(want) {
+      if (holdBusy) return;
+      setHoldBusy(true);
+      setHoldError(false);
+      try {
+        const res = await api.fetch(`${api.base}/dispute`, { method: "POST", body: JSON.stringify(holdBody({ disputeId: c.id, hold: want })) });
+        const saved = res.ok ? (await res.json()).hold : void 0;
+        if (typeof saved === "boolean") {
+          setHold(saved);
+          onHoldChange?.(c.id, saved);
+        } else setHoldError(true);
+      } catch {
+        setHoldError(true);
+      } finally {
+        setHoldBusy(false);
       }
     }
     function staleLetter() {
@@ -7034,7 +7138,7 @@
             },
             ch.id
           )) })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(QuestionField, { question: q, initial: q.id === "business:timeZone" ? { timeZone: browserZone() } : void 0, onSave: (a) => answer(q, a, a.choice ?? "saved") }, q.id),
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(QuestionField, { question: q, initial: q.id === "business:timeZone" ? { timeZone: browserZone() } : void 0, onSave: (a) => answer(q, a, a.choice ?? (Array.isArray(a.ticks) && a.ticks.length === 0 ? "none" : "saved")) }, q.id),
         /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0", children: biz ? "The bank needs this to know who is answering the chargeback. We ask it once." : "Each answer covers something the bank looks for on this kind of chargeback." })
       ] });
       nav = /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "s16-pri s16-wide", onClick: forward, children: "Next" });
@@ -7067,10 +7171,18 @@
       const canPrepare = !letter || retry || rebuild || (letter.state === "rejected" || held) && (changed || recheckClear);
       const why = canPrepare && !busy ? notReady(session, asking, PLATFORM2[channel], c.dueDate) : null;
       const openCount = asking.filter((q) => !q.answered && !q.optional).length;
+      const firstOpen = asking.findIndex((q) => !q.answered && !q.optional);
       const shownWhy = !fixture && !(c.blocked && !letter) && canPrepare ? why : null;
       stepFacts.notReady = shownWhy == null ? null : session && session.blocked.length === 0 && !session.ready && openCount > 0 ? { open: openCount } : "other";
       nav = fixture ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "s16-pri s16-wide", onClick: () => finish(now.toISOString()), children: sendLabel(channel) }) : c.blocked && !letter ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Link, { className: "s16-sec s16-wide", href: `${prefix}/decide`, children: "Back to all chargebacks" }) : !canPrepare ? letter?.state === "rejected" || held ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Link, { className: "s16-sec s16-wide", href: `${prefix}/decide`, children: "Back to all chargebacks" }) : null : /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(import_jsx_runtime25.Fragment, { children: [
         why ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0", "data-testid": "fight-not-ready", children: why }) : null,
+        why && firstOpen >= 0 ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("button", { type: "button", className: "s16-textlink", onClick: () => {
+          setStep(3);
+          setQi(firstOpen);
+        }, children: [
+          "Go to question ",
+          firstOpen + 1
+        ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "s16-pri s16-wide", onClick: build, disabled: busy || why !== null, children: busy ? "Preparing your response\u2026" : "Prepare my response" })
       ] });
     } else {
@@ -7095,7 +7207,7 @@
     const shopifyHeld = channel === "shopify";
     const steps = trackerSteps({ openedAt: c.openedAt, dueBy: c.dueBy, respondedAt: shopifyHeld ? null : sentAt, responded: sent && !shopifyHeld, outcome: null, decidedAt: null }, now, c.timeZone);
     return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "s16-dec", "data-testid": "fight-flow", "data-step": step, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "s16-card", "data-testid": "fight-main", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "s16-card s16-fmain", "data-testid": "fight-main", children: [
         /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "s16-flead", children: [
           /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "s16-lab", children: [
             "At stake on ",
@@ -7175,6 +7287,11 @@
           /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("b", { children: ["Opened", "Responded", "Decided"][i] }),
           /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: s.state === "done" ? s.date ?? "Done" : s.state === "missed" ? "Missed" : "Not yet" })
         ] }, i)) }),
+        hold2 !== void 0 && !sent && !placed ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "s16-hold", "data-testid": "fight-hold", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { "aria-live": "polite", children: hold2 ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0", children: copy.holdOn }) : decideAccept ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0", children: copy.decideAcceptOn }) : decideRefund ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0", children: copy.decideRefundOn }) : null }),
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "s16-textlink", onClick: () => saveHold(!hold2), "aria-busy": holdBusy, children: hold2 ? copy.holdUndo : copy.holdButton }),
+          holdError ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "s16-plain0 s16-red", role: "alert", children: copy.saveFailed }) : null
+        ] }) : null,
         rows.length + (coverMode ? 0 : questions.length) > 0 ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(import_jsx_runtime25.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "s16-ch s16-evh", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("h3", { className: "s16-ct", children: "Evidence the bank looks for" }) }),
           /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("ul", { className: "s16-ev", "data-testid": "fight-evidence", children: [
@@ -7195,7 +7312,7 @@
             }),
             coverMode ? null : questions.map((q) => /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("li", { children: [
               /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: q.text }),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: answeredIds.has(q.id) && picked[q.id] !== "no" ? "s16-found" : "s16-mutev", children: !answeredIds.has(q.id) ? "Not answered yet" : picked[q.id] === "no" ? "Answered" : "From your answer" })
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: helps(q) ? "s16-found" : "s16-mutev", children: !answeredIds.has(q.id) ? "Not answered yet" : helps(q) ? "From your answer" : "Answered" })
             ] }, `q-${q.id}`))
           ] })
         ] }) : null
@@ -7249,6 +7366,7 @@
       evidence: [],
       deliveredAt: null,
       ...d.livemode === void 0 ? {} : { livemode: d.livemode },
+      ...d.hold === void 0 ? {} : { hold: d.hold },
       ...tz ? { timeZone: tz } : {}
     };
   }
@@ -7298,6 +7416,7 @@
     const [sent, setSent] = (0, import_react18.useState)({});
     const [startStep, setStartStep] = (0, import_react18.useState)(1);
     const [pinned, setPinned] = (0, import_react18.useState)(null);
+    const [holds, setHolds] = (0, import_react18.useState)({});
     const orderWord = channel === "stripe" ? "Payment" : "Order";
     (0, import_react18.useEffect)(() => {
       if (!fixture) return;
@@ -7322,7 +7441,7 @@
           const zone = held2?.timeZone;
           const cases2 = body.disputes.filter((d) => !d.submitted).map((d) => {
             const held3 = known.get(d.id);
-            return held3 ? { ...held3, id: d.id, ...held3.id === d.id ? {} : { storedId: held3.id }, ...d.livemode === void 0 ? {} : { livemode: d.livemode } } : caseFromListItem(d, /* @__PURE__ */ new Date(), zone);
+            return held3 ? { ...held3, id: d.id, ...held3.id === d.id ? {} : { storedId: held3.id }, ...d.livemode === void 0 ? {} : { livemode: d.livemode }, ...d.hold === void 0 ? {} : { hold: d.hold } } : caseFromListItem(d, /* @__PURE__ */ new Date(), zone);
           }).sort((a, b) => (Date.parse(a.dueBy ?? "") || Infinity) - (Date.parse(b.dueBy ?? "") || Infinity) || b.amountCents - a.amountCents);
           setState({ phase: "ready", cases: cases2 });
         } catch {
@@ -7336,13 +7455,14 @@
     if (state.phase === "plan_required") return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(FightSoon, { basePath });
     if (state.phase === "signin") return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(StripeSignIn, {});
     const cases = state.phase === "ready" ? state.cases : [];
-    const toFight = cases.filter((c) => (c.verdict == null || c.verdict === "Fight") && !sent[c.id]);
+    const toFight = cases.filter((c) => (c.verdict == null || c.verdict === "Fight") && !sent[c.id] && !(holds[c.id] ?? c.hold === true));
     const wanted = disputeId && !fixture ? fightIdFor(channel, disputeId) ?? disputeId : disputeId;
     const asked = wanted && state.phase === "ready" && !cases.some((c) => c.id === wanted) ? caseFromListItem({ id: wanted, amountMinor: 0, currency: "USD", reasonCode: "", openedAt: null, dueBy: null, submitted: false }, now) : null;
     const sel = asked ?? cases.find((c) => c.id === (pinned ?? wanted)) ?? toFight[0] ?? cases[0] ?? null;
     const next = sel ? toFight.find((c) => c.id !== sel.id) ?? null : null;
     const isSent = sel ? !!sent[sel.id] || startStep === 5 : false;
-    const count = `${plural2(toFight.length, "to fight", "to fight")} \xB7 ${toFight.filter((c) => c.urgent).length} due in 5 days`;
+    const due = firstDueLine(toFight);
+    const count = `${plural2(toFight.length, "to fight", "to fight")}${due ? ` \xB7 ${due}` : ""}`;
     const held = bundle ? [...bundle.disputes ?? [], ...bundle.openDisputes ?? []] : null;
     const gates = { usd: held != null && held.every((d) => d.currency.toUpperCase() === "USD"), zone: sel?.timeZone !== void 0 };
     const briefExplain = (state2) => ({
@@ -7381,6 +7501,10 @@
                   setPinned(id);
                   setSent((cur) => ({ ...cur, [id]: true }));
                 },
+                onHoldChange: (id, h) => {
+                  setPinned(id);
+                  setHolds((cur) => ({ ...cur, [id]: h }));
+                },
                 gates
               },
               `${sel.id}-${startStep}`
@@ -7413,7 +7537,7 @@
 
   // src/woo-app/PlansScreen.tsx
   init_define_process_env();
-  var import_react20 = __toESM(require_react());
+  var import_react21 = __toESM(require_react());
 
   // src/app/radar/_skin/SkinBand.tsx
   init_define_process_env();
@@ -7441,8 +7565,58 @@
     ] });
   }
 
-  // src/woo-app/PlansScreen.tsx
+  // src/woo-app/ConsentScreen.tsx
+  init_define_process_env();
+  var import_react20 = __toESM(require_react());
+
+  // src/lib/legal/terms-version.ts
+  init_define_process_env();
+  var TERMS_VERSION = "2026-11-26";
+
+  // src/woo-app/ConsentScreen.tsx
   var import_jsx_runtime28 = __toESM(require_jsx_runtime());
+  var SENDS_LINE = "Connecting sends your site address, your email and your WooPayments account id to representments.com, and then your average order value once a day to set your price.";
+  var TERMS_URL = "https://representments.com/terms";
+  function ConsentScreen({ onConnected, onError }) {
+    const [agreed, setAgreed] = (0, import_react20.useState)(false);
+    const [code, setCode] = (0, import_react20.useState)("");
+    const [busy, setBusy] = (0, import_react20.useState)(false);
+    async function connect() {
+      if (!agreed || busy) return;
+      setBusy(true);
+      let res;
+      try {
+        res = await rest("connect", {
+          method: "POST",
+          body: JSON.stringify({ referralCode: code, termsVersion: TERMS_VERSION })
+        });
+      } catch {
+        setBusy(false);
+        return onError("We could not connect this site. Try again in a moment.");
+      }
+      setBusy(false);
+      if (!res.ok && res.json?.code === "representments_account_changed") {
+        return onError("This address is connected under a different WooPayments account. Email hello@representments.com and we will move it for you.");
+      }
+      if (!res.ok) return onError("We could not connect this site. Try again in a moment.");
+      onConnected();
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "rep-stack", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "rep-mute", children: SENDS_LINE }),
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("input", { className: "rep-field", "aria-label": "Partner code", placeholder: "Partner code", value: code, onChange: (e) => setCode(e.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("label", { className: "rep-consent", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("input", { type: "checkbox", checked: agreed, onChange: (e) => setAgreed(e.target.checked) }),
+        " ",
+        "I agree to the ",
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("a", { href: TERMS_URL, target: "_blank", rel: "noreferrer", children: "terms" }),
+        ", and to the result of each chargeback we send a response to being added, without customer details, to the win rates we learn from across stores."
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", className: "rep-cta", disabled: !agreed || busy, onClick: connect, children: "Connect this store" })
+    ] });
+  }
+
+  // src/woo-app/PlansScreen.tsx
+  var import_jsx_runtime29 = __toESM(require_jsx_runtime());
   var COPY = {
     headline: "See it. Decide it. Fight it.",
     under: "From the authority on chargeback defense.",
@@ -7463,21 +7637,12 @@
   }
   var monthly = (n) => `$${n} a month, no commission`;
   function PlansScreen({ quote, read, onChange }) {
-    const [annual, setAnnual] = (0, import_react20.useState)(false);
-    const [code, setCode] = (0, import_react20.useState)("");
-    const [error, setError] = (0, import_react20.useState)(null);
-    async function connect() {
-      const res = await rest("connect", { method: "POST", body: JSON.stringify({ referralCode: code }) });
-      if (!res.ok && res.json?.code === "representments_account_changed") {
-        return setError("This address is connected under a different WooPayments account. Email hello@representments.com and we will move it for you.");
-      }
-      if (!res.ok) return setError("We could not connect this site. Try again in a moment.");
-      onChange();
-    }
+    const [annual, setAnnual] = (0, import_react21.useState)(false);
+    const [error, setError] = (0, import_react21.useState)(null);
     async function choose(plan) {
       const res = await rest("checkout", {
         method: "POST",
-        body: JSON.stringify({ plan, interval: annual ? "annual" : "monthly", referralCode: code })
+        body: JSON.stringify({ plan, interval: annual ? "annual" : "monthly" })
       });
       if (res.status === 402) return setError("Your card was not charged, so your plan has not changed. Update your card in Cancel or change plan.");
       if (res.ok && res.json.same) return setError("You are already on this plan.");
@@ -7495,41 +7660,37 @@
       const q = quote.plans[p];
       return annual ? `$${q.annualUsd} a year, no commission` : monthly(q.monthlyUsd);
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "rep-screen", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("h1", { children: COPY.headline.replace(/\.$/, "") }),
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(ExplainButton, { section: "plans", title: "your price" }),
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(ExplainSlot, { section: "plans", items: () => quote ? plans({ band: ATV_NAMES[quote.band], decide: `$${quote.plans.decide.monthlyUsd}`, fight: `$${quote.plans.fight.monthlyUsd}` }) : plans({ band: null, decide: `$${rrMonthlyPriceUsd("standard", rrDefaultPriceKey("woo"))}`, fight: `$${rrMonthlyPriceUsd("premium", rrDefaultPriceKey("woo"))}` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SkinBand, { note: COPY.under, facts: quote && quote.plan !== "free" ? [{ label: "Your plan", value: quote.plan === "premium" ? "Fight" : "Decide" }] : [] }),
-      !read.connected ? /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "rep-stack", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "rep-mute", children: "Connecting sends your site address, your email and your WooPayments account id to representments.com, and then your average order value once a day to set your price." }),
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("input", { className: "rep-field", "aria-label": "Partner code", placeholder: "Partner code", value: code, onChange: (e) => setCode(e.target.value) }),
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", className: "rep-cta", onClick: connect, children: "Connect this store" })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "rep-interval", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", "aria-pressed": !annual, onClick: () => setAnnual(false), children: "Monthly" }),
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", "aria-pressed": annual, onClick: () => setAnnual(true), children: "Annual, 2 months free" })
+    return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "rep-screen", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h1", { children: COPY.headline.replace(/\.$/, "") }),
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(ExplainButton, { section: "plans", title: "your price" }),
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(ExplainSlot, { section: "plans", items: () => quote ? plans({ band: ATV_NAMES[quote.band], decide: `$${quote.plans.decide.monthlyUsd}`, fight: `$${quote.plans.fight.monthlyUsd}` }) : plans({ band: null, decide: `$${rrMonthlyPriceUsd("standard", rrDefaultPriceKey("woo"))}`, fight: `$${rrMonthlyPriceUsd("premium", rrDefaultPriceKey("woo"))}` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(SkinBand, { note: COPY.under, facts: quote && quote.plan !== "free" ? [{ label: "Your plan", value: quote.plan === "premium" ? "Fight" : "Decide" }] : [] }),
+      !read.connected ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(ConsentScreen, { onConnected: onChange, onError: setError }) : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "rep-interval", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", "aria-pressed": !annual, onClick: () => setAnnual(false), children: "Monthly" }),
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", "aria-pressed": annual, onClick: () => setAnnual(true), children: "Annual, 2 months free" })
       ] }),
-      read.connected && quote && quote.plan !== "free" ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("div", { className: "rep-stack", children: /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", className: "rep-ghost", onClick: manage, children: "Cancel or change plan" }) }) : null,
-      error ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { role: "alert", children: error }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "rep-plan-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("section", { className: "rep-plan", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("h2", { children: "Measure" }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "rep-price", children: "Free" }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.measure }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.fairUse })
+      read.connected && quote && quote.plan !== "free" ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "rep-stack", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: "rep-ghost", onClick: manage, children: "Cancel or change plan" }) }) : null,
+      error ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { role: "alert", children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "rep-plan-grid", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("section", { className: "rep-plan", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h2", { children: "Measure" }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "rep-price", children: "Free" }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.measure }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.fairUse })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("section", { className: "rep-plan", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("h2", { children: "Decide" }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "rep-price", children: price("decide") }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.decide }),
-          read.connected && quote?.plan !== "standard" ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", className: quote?.plan === "free" || !quote ? "rep-ghost" : "rep-cta", onClick: () => choose("decide"), children: "Choose Decide" }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.fairUse })
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("section", { className: "rep-plan", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h2", { children: "Decide" }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "rep-price", children: price("decide") }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.decide }),
+          read.connected && quote?.plan !== "standard" ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: quote?.plan === "free" || !quote ? "rep-ghost" : "rep-cta", onClick: () => choose("decide"), children: "Choose Decide" }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.fairUse })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("section", { className: "rep-plan", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("h2", { children: "Fight" }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "rep-price", children: price("fight") }),
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.fight }),
-          read.connected && quote?.plan !== "premium" ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", className: "rep-cta", onClick: () => choose("fight"), children: "Choose Fight" }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { children: COPY.fairUse })
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("section", { className: "rep-plan", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h2", { children: "Fight" }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "rep-price", children: price("fight") }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.fight }),
+          read.connected && quote?.plan !== "premium" ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: "rep-cta", onClick: () => choose("fight"), children: "Choose Fight" }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: COPY.fairUse })
         ] })
       ] })
     ] });
@@ -7537,10 +7698,10 @@
 
   // src/woo-app/SettingsScreen.tsx
   init_define_process_env();
-  var import_react21 = __toESM(require_react());
-  var import_jsx_runtime29 = __toESM(require_jsx_runtime());
+  var import_react22 = __toESM(require_react());
+  var import_jsx_runtime30 = __toESM(require_jsx_runtime());
   function SettingsScreen({ read, onChange }) {
-    const [error, setError] = (0, import_react21.useState)(null);
+    const [error, setError] = (0, import_react22.useState)(null);
     async function disconnect() {
       const res = await rest("disconnect", { method: "POST", body: "{}" });
       if (!res.ok) {
@@ -7550,13 +7711,13 @@
       }
       onChange();
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "rep-screen", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h1", { children: "Settings" }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(SkinBand, { note: read.paymentsActive ? "Reading chargebacks from WooPayments." : "WooPayments isn't active on this store." }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "rep-stack", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: read.connected ? "This store is connected to representments.com." : "This store isn't connected. Your free screens work without connecting." }),
-        read.connected ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: "rep-ghost", onClick: disconnect, children: "Disconnect" }) : null,
-        error && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { role: "alert", children: error })
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "rep-screen", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h1", { children: "Settings" }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(SkinBand, { note: read.paymentsActive ? "Reading chargebacks from WooPayments." : "WooPayments isn't active on this store." }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "rep-stack", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: read.connected ? "This store is connected to representments.com." : "This store isn't connected. Your free screens work without connecting." }),
+        read.connected ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "rep-ghost", onClick: disconnect, children: "Disconnect" }) : null,
+        error && /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { role: "alert", children: error })
       ] })
     ] });
   }
@@ -7567,10 +7728,11 @@
 
   // src/woo-app/MarloHost.tsx
   init_define_process_env();
-  var import_react22 = __toESM(require_react());
+  var import_react23 = __toESM(require_react());
 
   // src/lib/marlo/speak.ts
   init_define_process_env();
+  var TOPIC_LINE = { fight: FIXED_LINES.higherFight };
   var DAY_MS2 = 24 * 36e5;
   function marloKey(id) {
     return id.slice(id.lastIndexOf(":") + 1);
@@ -7613,6 +7775,7 @@
         });
       }
     }
+    if (o.topic && v.topics && !v.topics.includes(o.topic)) out.push({ kind: "plan", topic: o.topic });
     return out;
   }
   function wooPaymentsDisputeUrl(disputeId) {
@@ -7626,15 +7789,26 @@
   function momentText(m) {
     if (m.kind === "welcome") return [{ text: m.figures === false ? FIXED_LINES.noFigures : FIXED_LINES.firstVisit }];
     if (m.kind === "new") return [{ text: m.text }];
+    if (m.kind === "plan") return [{ text: TOPIC_LINE[m.topic] }];
     return fill(FIXED_LINES[m.variant], m.slots);
   }
 
+  // src/woo-app/locked.ts
+  init_define_process_env();
+  function fightGoesToPlans(route, store) {
+    return (route === "/fight" || route.startsWith("/fight/")) && (!store.read.connected || store.quote?.plan !== "premium");
+  }
+  function fightLineApplies(route, store) {
+    return fightGoesToPlans(route, store) && (!store.read.connected || store.quote !== null);
+  }
+
   // src/woo-app/MarloHost.tsx
-  var import_jsx_runtime30 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime31 = __toESM(require_jsx_runtime());
+  var MARLO_RETRY_MS = 6e4;
   var MARLO_TIMEOUT_MS = 8e3;
   function isView(x) {
     const v = x;
-    return !!v && typeof v === "object" && (v.previous === null || Array.isArray(v.previous)) && Array.isArray(v.said) && Array.isArray(v.told) && typeof v.welcomed === "boolean" && typeof v.introduced === "boolean" && typeof v.quiet === "boolean";
+    return !!v && typeof v === "object" && (v.previous === null || Array.isArray(v.previous)) && Array.isArray(v.said) && Array.isArray(v.told) && (v.topics === void 0 || Array.isArray(v.topics)) && typeof v.welcomed === "boolean" && typeof v.introduced === "boolean" && typeof v.quiet === "boolean";
   }
   async function call2(path, body, timeoutMs) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
@@ -7659,6 +7833,8 @@
     const told = union(a.told, b.told);
     if (said) out.said = said;
     if (told) out.told = told;
+    const topics = union(a.topics, b.topics);
+    if (topics) out.topics = topics;
     return out;
   }
   function applyPatch(v, p) {
@@ -7667,6 +7843,7 @@
       said: p.said ? [.../* @__PURE__ */ new Set([...v.said, ...p.said])] : v.said,
       told: p.told ? [.../* @__PURE__ */ new Set([...v.told, ...p.told])] : v.told,
       toldNow: p.told ? [.../* @__PURE__ */ new Set([...v.toldNow ?? [], ...p.told])] : v.toldNow,
+      topics: p.topics ? [.../* @__PURE__ */ new Set([...v.topics ?? [], ...p.topics])] : v.topics,
       welcomed: p.welcomed ?? v.welcomed,
       introduced: p.introduced ?? v.introduced,
       quiet: p.quiet ?? v.quiet
@@ -7678,28 +7855,28 @@
       momentText(x).map((p) => "text" in p ? p.text : p.value).join("")
     ]).join(" ");
   }
-  function MarloHost({ loaded, children, timeoutMs = MARLO_TIMEOUT_MS }) {
+  function MarloHost({ loaded, route, children, timeoutMs = MARLO_TIMEOUT_MS, retryMs = MARLO_RETRY_MS }) {
     const ready = loaded.state === "ready" ? loaded : null;
-    const m = (0, import_react22.useMemo)(() => ready ? buildModel(ready.bundle, "woo") : null, [ready]);
-    const usdOnly = (0, import_react22.useMemo)(() => ready && m ? marloGates(ready.bundle, m).usd : true, [ready, m]);
-    const [status, setStatus] = (0, import_react22.useState)({ kind: "loading" });
-    const openIds = (0, import_react22.useMemo)(() => m ? m.open.map((r) => marloKey(r.id)) : null, [m]);
-    const visited = (0, import_react22.useRef)("none");
-    const mounted = (0, import_react22.useRef)(true);
-    (0, import_react22.useEffect)(() => {
+    const m = (0, import_react23.useMemo)(() => ready ? buildModel(ready.bundle, "woo") : null, [ready]);
+    const usdOnly = (0, import_react23.useMemo)(() => ready && m ? marloGates(ready.bundle, m).usd : true, [ready, m]);
+    const [status, setStatus] = (0, import_react23.useState)({ kind: "loading" });
+    const openIds = (0, import_react23.useMemo)(() => m ? m.open.map((r) => marloKey(r.id)) : null, [m]);
+    const visited = (0, import_react23.useRef)("none");
+    const mounted = (0, import_react23.useRef)(true);
+    (0, import_react23.useEffect)(() => {
       mounted.current = true;
       return () => {
         mounted.current = false;
       };
     }, []);
-    const unsaved = (0, import_react22.useRef)(null);
-    const inFlight = (0, import_react22.useRef)(false);
-    const queued = (0, import_react22.useRef)(false);
-    const idsNow = (0, import_react22.useRef)(openIds);
+    const unsaved = (0, import_react23.useRef)(null);
+    const inFlight = (0, import_react23.useRef)(false);
+    const queued = (0, import_react23.useRef)(false);
+    const idsNow = (0, import_react23.useRef)(openIds);
     idsNow.current = openIds;
-    const again = (0, import_react22.useRef)(() => {
+    const again = (0, import_react23.useRef)(() => {
     });
-    const visit = (0, import_react22.useCallback)(() => {
+    const visit = (0, import_react23.useCallback)(() => {
       if (inFlight.current) {
         queued.current = true;
         return;
@@ -7722,13 +7899,13 @@
       });
     }, [timeoutMs]);
     again.current = visit;
-    (0, import_react22.useEffect)(() => {
+    (0, import_react23.useEffect)(() => {
       if (visited.current === "ids" || visited.current === "empty" && !openIds) return;
       visited.current = openIds ? "ids" : "empty";
       visit();
     }, [openIds, visit]);
     const failed = status.kind === "error" || status.kind === "timeout" || status.kind === "offline";
-    (0, import_react22.useEffect)(() => {
+    (0, import_react23.useEffect)(() => {
       if (!failed) return;
       const on = () => visit();
       window.addEventListener("online", on);
@@ -7736,14 +7913,15 @@
     }, [failed, visit]);
     const view = status.kind === "ok" ? status.view : null;
     const plan = loaded.quote?.plan ?? "free";
-    const momentsNow = (0, import_react22.useCallback)((recall = false) => view ? speakFirst({ open: m?.open ?? [], now: /* @__PURE__ */ new Date(), timeZone: m?.timeZone }, view, { plan, usd: usdOnly, money: usd, base: "#", recall, figures: m !== null }) : [], [view, m, plan, usdOnly]);
-    const [tick, setTick] = (0, import_react22.useState)(0);
-    (0, import_react22.useEffect)(() => {
+    const topic = route !== void 0 && fightLineApplies(route, loaded) ? "fight" : null;
+    const momentsNow = (0, import_react23.useCallback)((recall = false) => view ? speakFirst({ open: m?.open ?? [], now: /* @__PURE__ */ new Date(), timeZone: m?.timeZone }, view, { plan, usd: usdOnly, money: usd, base: "#", recall, figures: m !== null, topic }) : [], [view, m, plan, usdOnly, topic]);
+    const [tick, setTick] = (0, import_react23.useState)(0);
+    (0, import_react23.useEffect)(() => {
       const t = setInterval(() => setTick((n) => n + 1), 6e4);
       return () => clearInterval(t);
     }, []);
-    const pending = (0, import_react22.useMemo)(() => momentsNow(), [momentsNow, tick]);
-    const savedQuiet = (0, import_react22.useRef)(null);
+    const pending = (0, import_react23.useMemo)(() => momentsNow(), [momentsNow, tick]);
+    const savedQuiet = (0, import_react23.useRef)(null);
     if (view && savedQuiet.current === null) savedQuiet.current = view.quiet;
     function save(patch) {
       const body = unsaved.current ? mergePatch(unsaved.current, patch) : patch;
@@ -7759,14 +7937,22 @@
         }
       });
     }
-    const note = (0, import_react22.useCallback)((patch) => {
+    const resend = (0, import_react23.useRef)(save);
+    resend.current = save;
+    (0, import_react23.useEffect)(() => {
+      const t = setInterval(() => {
+        if (unsaved.current) resend.current({});
+      }, retryMs);
+      return () => clearInterval(t);
+    }, [retryMs]);
+    const note = (0, import_react23.useCallback)((patch) => {
       setStatus((s) => s.kind === "ok" ? { kind: "ok", view: applyPatch(s.view, patch) } : s);
       save(patch);
     }, [timeoutMs]);
-    const [shown, setShown] = (0, import_react22.useState)(null);
-    const [said, setSaid] = (0, import_react22.useState)("");
-    const launcher = (0, import_react22.useRef)(null);
-    const open = (0, import_react22.useCallback)((moments, byUser) => {
+    const [shown, setShown] = (0, import_react23.useState)(null);
+    const [said, setSaid] = (0, import_react23.useState)("");
+    const launcher = (0, import_react23.useRef)(null);
+    const open = (0, import_react23.useCallback)((moments, byUser) => {
       const offline = typeof navigator !== "undefined" && navigator.onLine === false;
       const failure = offline ? "offline" : status.kind === "ok" || status.kind === "loading" ? null : status.kind;
       setShown({ moments: failure ? [] : moments, failure, byUser });
@@ -7780,11 +7966,13 @@
       note({
         ...welcome ? { welcomed: true, ...welcome.kind === "welcome" && welcome.intro ? { introduced: true } : {} } : {},
         told: moments.flatMap((x) => x.kind === "due" ? [x.id] : []),
-        ...moments.some((x) => x.kind === "new") ? { said: ["new"] } : {}
+        ...moments.some((x) => x.kind === "new") ? { said: ["new"] } : {},
+        // Said for good: once per topic, by itself or on a tap (Stage 4).
+        ...moments.some((x) => x.kind === "plan") ? { topics: moments.flatMap((x) => x.kind === "plan" ? [x.topic] : []) } : {}
       });
     }, [status.kind, note, visit]);
-    const spoke = (0, import_react22.useRef)(false);
-    (0, import_react22.useEffect)(() => {
+    const spoke = (0, import_react23.useRef)(false);
+    (0, import_react23.useEffect)(() => {
       if (spoke.current || !view || view.quiet || !pending.length) return;
       spoke.current = true;
       open(pending, false);
@@ -7793,13 +7981,13 @@
       setShown(null);
       launcher.current?.focus();
     };
-    const [aside, setAside] = (0, import_react22.useState)(false);
+    const [aside, setAside] = (0, import_react23.useState)(false);
     const stepAside = () => {
       setShown(null);
       setAside(true);
       launcher.current?.focus();
     };
-    const store = (0, import_react22.useMemo)(() => view ? {
+    const store = (0, import_react23.useMemo)(() => view ? {
       introduced: view.introduced,
       markIntroduced: () => note({ introduced: true }),
       quiet: view.quiet,
@@ -7807,11 +7995,11 @@
     } : null, [view, note]);
     const reduced = useReducedMotion();
     const isOpen = shown !== null;
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(MarloContext.Provider, { value: store, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(MarloContext.Provider, { value: store, children: [
       children,
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "marlo-sr", "data-marlo-live": "", "aria-live": "polite", children: said }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(MarloBoundary, { fallback: null, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "marlo-sr", "data-marlo-live": "", "aria-live": "polite", children: said }),
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(MarloBoundary, { fallback: null, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
           "button",
           {
             ref: launcher,
@@ -7826,10 +8014,10 @@
               if (isOpen) close();
               else open(momentsNow(true), true);
             },
-            children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(MarloFace, { state: pending.length && !isOpen ? "noticing" : "idle", size: 48, reduced, wakeOnMount: false })
+            children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MarloFace, { state: pending.length && !isOpen ? "noticing" : "idle", size: 48, reduced, wakeOnMount: false })
           }
         ),
-        shown ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(CornerPanel, { shown, store, figures: m !== null, onClose: close, onStepAside: stepAside }) : null
+        shown ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(CornerPanel, { shown, store, figures: m !== null, onClose: close, onStepAside: stepAside }) : null
       ] })
     ] });
   }
@@ -7851,87 +8039,87 @@
   }
   function CornerPanel({ shown, store, figures, onClose, onStepAside }) {
     const { moments, failure } = shown;
-    const [back] = (0, import_react22.useState)(() => failure ? figureLink(onClose) : null);
-    const body = (0, import_react22.useRef)(null);
-    (0, import_react22.useEffect)(() => {
+    const [back] = (0, import_react23.useState)(() => failure ? figureLink(onClose) : null);
+    const body = (0, import_react23.useRef)(null);
+    (0, import_react23.useEffect)(() => {
       if (shown.byUser) body.current?.closest(".marlo-panel")?.querySelector(".marlo-x")?.focus();
     }, []);
     const welcome = moments.find((x) => x.kind === "welcome");
     const idle = !failure && !moments.length;
     const intro = welcome?.kind === "welcome" && welcome.intro || idle && store !== null && !store.introduced;
-    const state = failure ? "resting" : moments.some((x) => x.kind !== "welcome") ? "noticing" : "answering";
-    const [introNow] = (0, import_react22.useState)(intro);
-    (0, import_react22.useEffect)(() => {
+    const state = failure ? "resting" : moments.some((x) => x.kind === "due" || x.kind === "new") ? "noticing" : "answering";
+    const [introNow] = (0, import_react23.useState)(intro);
+    (0, import_react23.useEffect)(() => {
       if (introNow && idle) store?.markIntroduced();
     }, []);
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(MarloPanel, { state, at: "launcher", onClose, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { ref: body, hidden: true }),
-      failure ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(FailureLines, { failure, title: back?.title, toFigure: back?.toFigure }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
-        introNow ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "marlo-intro", children: FIXED_LINES.introduction }) : null,
-        idle ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: figures ? FIXED_LINES.firstVisit : FIXED_LINES.noFigures }) : null,
-        moments.map((x, i) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { "data-moment": x.kind, "data-urgent": x.kind === "due" ? "" : void 0, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Pieces, { p: momentText(x) }) }),
-          x.kind !== "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("a", { className: "marlo-btn", href: x.href, onClick: onClose, children: x.button }) : null
+    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(MarloPanel, { state, at: "launcher", onClose, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { ref: body, hidden: true }),
+      failure ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(FailureLines, { failure, title: back?.title, toFigure: back?.toFigure }) : /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
+        introNow ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "marlo-intro", children: FIXED_LINES.introduction }) : null,
+        idle ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: figures ? FIXED_LINES.firstVisit : FIXED_LINES.noFigures }) : null,
+        moments.map((x, i) => /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { "data-moment": x.kind, "data-urgent": x.kind === "due" ? "" : void 0, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Pieces, { p: momentText(x) }) }),
+          x.kind === "due" || x.kind === "new" ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("a", { className: "marlo-btn", href: x.href, onClick: onClose, children: x.button }) : null
         ] }, i)),
-        !shown.byUser ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "marlo-aside", onClick: onStepAside, children: FIXED_LINES.stepAside }) : null
+        !shown.byUser ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "marlo-aside", onClick: onStepAside, children: FIXED_LINES.stepAside }) : null
       ] })
     ] });
   }
 
   // src/woo-app/Screen.tsx
-  var import_jsx_runtime31 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime32 = __toESM(require_jsx_runtime());
   var BASE2 = "#";
   var UPGRADE = "#/plans";
   function Screen(props) {
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ExplainScope, { children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MarloHost, { loaded: props.loaded, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Routes, { ...props }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ExplainScope, { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(MarloHost, { loaded: props.loaded, route: props.route, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Routes, { ...props }) }) });
   }
   function Routes({ route, loaded, reload, fightFixture }) {
-    if (route === "/plans") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(PlansScreen, { quote: loaded.quote, read: loaded.read, onChange: reload }) });
-    if (route === "/help") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(HelpView, { basePath: BASE2, channel: "woo" });
-    if (route === "/settings") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(SettingsScreen, { read: loaded.read, onChange: reload }) });
+    if (route === "/plans") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(PlansScreen, { quote: loaded.quote, read: loaded.read, onChange: reload }) });
+    if (route === "/help") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(HelpView, { basePath: BASE2, channel: "woo" });
+    if (route === "/settings") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SettingsScreen, { read: loaded.read, onChange: reload }) });
     if (route === "/fight" || route.startsWith("/fight/")) {
-      if (!loaded.read.connected || loaded.quote?.plan !== "premium") {
-        return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(PlansScreen, { quote: loaded.quote, read: loaded.read, onChange: reload }) });
+      if (fightGoesToPlans(route, loaded)) {
+        return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SoloFrame, { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(PlansScreen, { quote: loaded.quote, read: loaded.read, onChange: reload }) });
       }
       const id = readFightPathId(route.slice("/fight/".length));
-      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(FightScreen, { basePath: BASE2, channel: "woo", disputeId: route === "/fight" ? void 0 : id, fixture: fightFixture, bundle: loaded.state === "ready" ? loaded.bundle : void 0 });
+      return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(FightScreen, { basePath: BASE2, channel: "woo", disputeId: route === "/fight" ? void 0 : id, fixture: fightFixture, bundle: loaded.state === "ready" ? loaded.bundle : void 0 });
     }
-    if (route === "/method") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MethodView, { basePath: BASE2, bundle: loaded.state === "ready" ? loaded.bundle : void 0 });
+    if (route === "/method") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(MethodView, { basePath: BASE2, bundle: loaded.state === "ready" ? loaded.bundle : void 0 });
     if (loaded.state === "no_payments") {
       if (loaded.read.stripeGateway) {
-        const note = /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
+        const note = /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
           "Your cards go through the Stripe Gateway, so your chargebacks are in your Stripe account. ",
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("a", { href: STRIPE_APP_URL, target: "_blank", rel: "noopener noreferrer", children: "representments.com for Stripe" }),
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("a", { href: STRIPE_APP_URL, target: "_blank", rel: "noopener noreferrer", children: "representments.com for Stripe" }),
           " works there directly."
         ] });
-        return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(StateScreen, { title: "This store isn't on WooPayments", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: note }) });
+        return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(StateScreen, { title: "This store isn't on WooPayments", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { children: note }) });
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(StateScreen, { title: "This store isn't on WooPayments", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: "Set up WooPayments in WooCommerce, then come back." }) });
+      return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(StateScreen, { title: "This store isn't on WooPayments", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { children: "Set up WooPayments in WooCommerce, then come back." }) });
     }
     if (loaded.state === "unreadable_payments") {
-      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(StateScreen, { title: "We could not read WooPayments", actions: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "s16-pri", onClick: reload, children: "Try again" }), children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: "Your figures will appear once WooPayments answers." }) });
+      return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(StateScreen, { title: "We could not read WooPayments", actions: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "s16-pri", onClick: reload, children: "Try again" }), children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { children: "Your figures will appear once WooPayments answers." }) });
     }
     if (loaded.state !== "ready") {
-      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(StateScreen, { title: "Your figures will appear here", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { children: "They start with your first settled card sale." }) });
+      return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(StateScreen, { title: "Your figures will appear here", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { children: "They start with your first settled card sale." }) });
     }
     const shared = { bundle: loaded.bundle, basePath: BASE2, upgradeUrl: UPGRADE, onRefresh: fightFixture ? void 0 : reload };
-    if (route === "/measure") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(RatioView, { ...shared, channel: "woo", priceBand: loaded.quote?.band });
-    if (route === "/decide") return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(DisputeView, { ...shared, channel: "woo" });
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(RadarDashboard, { ...shared, channel: "woo" });
+    if (route === "/measure") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(RatioView, { ...shared, channel: "woo", priceBand: loaded.quote?.band });
+    if (route === "/decide") return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(DisputeView, { ...shared, channel: "woo" });
+    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(RadarDashboard, { ...shared, channel: "woo" });
   }
 
   // src/app/radar/_skin/RepSkin.tsx
   init_define_process_env();
-  var import_jsx_runtime32 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime33 = __toESM(require_jsx_runtime());
   function RepSkin({ channel, hostNav = false, children }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SkinProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ChannelProvider, { channel, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(HostNavProvider, { value: hostNav, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { "data-rep-skin": "", className: "rep-app", children }) }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SkinProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(ChannelProvider, { channel, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(HostNavProvider, { value: hostNav, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { "data-rep-skin": "", className: "rep-app", children }) }) }) });
   }
 
   // src/woo-app/main.tsx
-  var import_jsx_runtime33 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime34 = __toESM(require_jsx_runtime());
   function useRoute() {
-    const [hash, setHash] = (0, import_react23.useState)(() => window.location.hash);
-    (0, import_react23.useEffect)(() => {
+    const [hash, setHash] = (0, import_react24.useState)(() => window.location.hash);
+    (0, import_react24.useEffect)(() => {
       const on = () => setHash(window.location.hash);
       window.addEventListener("hashchange", on);
       return () => window.removeEventListener("hashchange", on);
@@ -7940,20 +8128,20 @@
   }
   function App() {
     const route = useRoute();
-    const [loaded, setLoaded] = (0, import_react23.useState)(null);
-    const reload = (0, import_react23.useCallback)(() => {
+    const [loaded, setLoaded] = (0, import_react24.useState)(null);
+    const reload = (0, import_react24.useCallback)(() => {
       setLoaded(null);
       loadStore().then(setLoaded, () => setLoaded({ state: "error", message: "We could not read your store." }));
     }, []);
-    (0, import_react23.useEffect)(reload, [reload]);
-    if (!loaded) return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(LoadingScreen, {});
-    if (loaded.state === "error") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(LoadErrorScreen, { message: `${loaded.message} Check your connection, then try again.`, onRetry: reload });
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Screen, { route, loaded, reload });
+    (0, import_react24.useEffect)(reload, [reload]);
+    if (!loaded) return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(LoadingScreen, {});
+    if (loaded.state === "error") return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(LoadErrorScreen, { message: `${loaded.message} Check your connection, then try again.`, onRetry: reload });
+    return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(Screen, { route, loaded, reload });
   }
   var mount = document.getElementById("representments-app");
   if (mount) {
     (0, import_client.createRoot)(mount).render(
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(RepSkin, { channel: "woo", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(App, {}) })
+      /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(RepSkin, { channel: "woo", children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(App, {}) })
     );
   }
 })();

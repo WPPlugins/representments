@@ -1,7 +1,7 @@
 <?php
 /**
- * Marlo's memory on this site: the visit record and the per-chargeback "told"
- * flags, kept in one WordPress option so nothing about Marlo leaves the store.
+ * Marlo's memory on this site: the visit record, the per-chargeback "told"
+ * flags and the higher-plan topics already said, kept in one WordPress option so nothing about Marlo leaves the store.
  * A visit is the first app open in a 30-minute window. The daily job's
  * representments_seen_disputes cannot serve as the visit set: the job writes it,
  * not the merchant's visits, so a chargeback it saw first would never be new.
@@ -29,6 +29,9 @@ class Representments_Marlo {
 
 	/** The moments that can be said once per visit. */
 	const MOMENTS = array( 'new' );
+
+	/** The higher-plan topics whose line is said once, ever (the app keeps the same list: speak.ts TOPICS). */
+	const TOPICS = array( 'fight' );
 
 	/**
 	 * Records an app open and returns what Marlo needs to decide what to say.
@@ -69,7 +72,7 @@ class Representments_Marlo {
 	/**
 	 * Saves what was shown, or the "Don't open by itself" switch.
 	 *
-	 * @param array $patch said, told, welcomed, introduced, quiet.
+	 * @param array $patch said, told, topics, welcomed, introduced, quiet.
 	 * @param int   $now   Unix time.
 	 */
 	public static function note( array $patch, int $now ): array {
@@ -84,6 +87,10 @@ class Representments_Marlo {
 			// Told this visit: a tap on Marlo may show these again until the visit ends (Stage 3 fix 3).
 			$rec['tellnow'] = self::ids( array_merge( $rec['tellnow'], self::ids( $patch['told'] ) ) );
 			$rec['told'] = self::prune( $rec['told'], $now );
+		}
+		if ( isset( $patch['topics'] ) && is_array( $patch['topics'] ) ) {
+			// Kept for good: no visit and no date clears a said topic.
+			$rec['topics'] = array_values( array_intersect( self::TOPICS, array_merge( $rec['topics'], $patch['topics'] ) ) );
 		}
 		foreach ( array( 'welcomed', 'introduced', 'quiet' ) as $flag ) {
 			if ( isset( $patch[ $flag ] ) ) {
@@ -114,6 +121,7 @@ class Representments_Marlo {
 			'prev'       => isset( $s['prev'] ) && is_array( $s['prev'] ) ? self::ids( $s['prev'] ) : null,
 			'said'       => array_values( array_intersect( self::MOMENTS, (array) ( $s['said'] ?? array() ) ) ),
 			'told'       => $told,
+			'topics'     => array_values( array_intersect( self::TOPICS, (array) ( $s['topics'] ?? array() ) ) ),
 			'tellnow'    => self::ids( $s['tellnow'] ?? array() ),
 			// A record saved before the flag existed came from a figures visit.
 			'read'       => isset( $s['read'] ) ? ! empty( $s['read'] ) : isset( $s['last'] ),
@@ -182,6 +190,7 @@ class Representments_Marlo {
 			'previous'   => $rec['prev'],
 			'said'       => $rec['said'],
 			'told'       => array_keys( $rec['told'] ),
+			'topics'     => $rec['topics'],
 			'toldNow'    => array_values( array_intersect( $rec['tellnow'], array_keys( $rec['told'] ) ) ),
 			'welcomed'   => $rec['welcomed'],
 			'introduced' => $rec['introduced'],

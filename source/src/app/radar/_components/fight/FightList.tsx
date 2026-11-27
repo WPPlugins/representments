@@ -25,6 +25,8 @@ export interface FightListItem {
   placed?: boolean;
   /** False for a test chargeback; absent when the list could not tell. */
   livemode?: boolean;
+  /** The merchant marked it "don't file" (item 8); absent when the list could not read the mark. */
+  hold?: boolean;
 }
 
 type State =

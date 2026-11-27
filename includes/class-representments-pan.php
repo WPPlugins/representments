@@ -74,6 +74,46 @@ class Representments_Pan {
 	}
 
 	/**
+	 * Whether a pushed dispute payload holds a card number (item 14). Each value
+	 * is scanned on its own, so a platform id cannot refuse a real chargeback: a
+	 * Visa network transaction id can pass Luhn, and a 3-D Secure transaction id
+	 * is a UUID. A UUID-shaped value is never a card. Only a string or number
+	 * under the exact key `id` or `network_transaction_id` is skipped, and never
+	 * inside `metadata`, `evidence` or `enhanced_evidence`, which the merchant
+	 * writes; other `*_id` keys such as `tax_id` are typed by a person and scanned.
+	 * Keys are scanned too. The server applies the same rule (src/lib/woo/payload-pan.ts).
+	 *
+	 * @param mixed $value        The payload, or a part of it.
+	 * @param bool  $keys_trusted Whether an id key here was set by the platform.
+	 */
+	public static function in_payload( $value, bool $keys_trusted = true ): bool {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $item ) {
+				$key = (string) $key;
+				if ( self::contains( $key ) ) {
+					return true;
+				}
+				$scalar = is_string( $item ) || is_int( $item ) || is_float( $item );
+				if ( $keys_trusted && $scalar && in_array( $key, array( 'id', 'network_transaction_id' ), true ) ) {
+					continue;
+				}
+				if ( self::in_payload( $item, $keys_trusted && ! in_array( $key, array( 'metadata', 'evidence', 'enhanced_evidence' ), true ) ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if ( is_object( $value ) ) {
+			return self::in_payload( get_object_vars( $value ), $keys_trusted );
+		}
+		if ( ! is_scalar( $value ) || is_bool( $value ) ) {
+			return false;
+		}
+		$text = (string) $value;
+		return ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', trim( $text ) ) && self::contains( $text );
+	}
+
+	/**
 	 * Luhn check.
 	 *
 	 * @param string $digits Digits only.

@@ -13,13 +13,14 @@ import { SoloFrame } from "@/app/radar/_skin/SoloFrame";
 import { STRIPE_APP_URL } from "./stripe-app-url";
 import { ExplainScope } from "@/app/radar/_components/explain-sections";
 import { MarloHost } from "./MarloHost";
+import { fightGoesToPlans } from "./locked";
 
 const BASE = "#";
 const UPGRADE = "#/plans";
 
 /** Marlo's ⓘ and cards: one scope for every WooCommerce screen, so one card is open at a time. Marlo himself sits in the corner (Stage 2). */
 export function Screen(props: Parameters<typeof Routes>[0]) {
-  return <ExplainScope><MarloHost loaded={props.loaded}><Routes {...props} /></MarloHost></ExplainScope>;
+  return <ExplainScope><MarloHost loaded={props.loaded} route={props.route}><Routes {...props} /></MarloHost></ExplainScope>;
 }
 
 function Routes({ route, loaded, reload, fightFixture }: {
@@ -32,7 +33,8 @@ function Routes({ route, loaded, reload, fightFixture }: {
   if (route === "/settings") return <SoloFrame><SettingsScreen read={loaded.read} onChange={reload} /></SoloFrame>;
 
   if (route === "/fight" || route.startsWith("/fight/")) {
-    if (!loaded.read.connected || loaded.quote?.plan !== "premium") {
+    // Marlo says the Fight line here, once (MarloHost reads the same rule).
+    if (fightGoesToPlans(route, loaded)) {
       return <SoloFrame><PlansScreen quote={loaded.quote} read={loaded.read} onChange={reload} /></SoloFrame>;
     }
     const id = readFightPathId(route.slice("/fight/".length));

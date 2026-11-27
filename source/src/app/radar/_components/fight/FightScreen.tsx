@@ -6,6 +6,7 @@ import type { Gates } from "@/lib/marlo/items";
 import { AppShell } from "../kit";
 import { Brief } from "../StageAScreens";
 import { FightSoon } from "../FightSoon";
+import { firstDueLine } from "../stage-a";
 import { StripeSignIn } from "../StripeBoot";
 import { fightApi } from "./fight-api";
 import { FightFlow } from "./FightFlow";
@@ -73,6 +74,8 @@ export function FightScreen({
   const [startStep, setStartStep] = useState(1);
   // Held once a response goes, so the Sent step stays on the one just sent.
   const [pinned, setPinned] = useState<string | null>(null);
+  // Marks set or cleared on this screen (item 8), over what the list read.
+  const [holds, setHolds] = useState<Record<string, boolean>>({});
   const orderWord = channel === "stripe" ? "Payment" : "Order";
 
   useEffect(() => {
@@ -102,7 +105,7 @@ export function FightScreen({
         const zone = held?.timeZone;
         const cases = body.disputes.filter((d) => !d.submitted).map((d): FightCaseView => {
             const held = known.get(d.id);
-            return held ? { ...held, id: d.id, ...(held.id === d.id ? {} : { storedId: held.id }), ...(d.livemode === undefined ? {} : { livemode: d.livemode }) } : caseFromListItem(d, new Date(), zone);
+            return held ? { ...held, id: d.id, ...(held.id === d.id ? {} : { storedId: held.id }), ...(d.livemode === undefined ? {} : { livemode: d.livemode }), ...(d.hold === undefined ? {} : { hold: d.hold }) } : caseFromListItem(d, new Date(), zone);
           })
           .sort((a, b) => (Date.parse(a.dueBy ?? "") || Infinity) - (Date.parse(b.dueBy ?? "") || Infinity) || b.amountCents - a.amountCents);
         setState({ phase: "ready", cases });
@@ -119,7 +122,8 @@ export function FightScreen({
 
   const cases = state.phase === "ready" ? state.cases : [];
   // Fight the ones worth fighting; with no verdict to hand (live), every open one.
-  const toFight = cases.filter((c) => (c.verdict == null || c.verdict === "Fight") && !sent[c.id]);
+  // One the merchant marked "don't file" is not one to fight (master PM ruling, 2026-11-24).
+  const toFight = cases.filter((c) => (c.verdict == null || c.verdict === "Fight") && !sent[c.id] && !(holds[c.id] ?? c.hold === true));
   // The chargeback asked for, listed or not (Decide links an inquiry here):
   // never another one standing in under its URL.
   // Decide links a Shopify chargeback by its gid (StageAScreens fightHref);
@@ -131,7 +135,9 @@ export function FightScreen({
   const sel = asked ?? cases.find((c) => c.id === (pinned ?? wanted)) ?? toFight[0] ?? cases[0] ?? null;
   const next = sel ? toFight.find((c) => c.id !== sel.id) ?? null : null;
   const isSent = sel ? !!sent[sel.id] || startStep === 5 : false;
-  const count = `${plural(toFight.length, "to fight", "to fight")} · ${toFight.filter((c) => c.urgent).length} due in 5 days`;
+  // The due part reads the same days left as the case cards (Build 1b finding 8).
+  const due = firstDueLine(toFight);
+  const count = `${plural(toFight.length, "to fight", "to fight")}${due ? ` · ${due}` : ""}`;
   // Marlo's gates (WooCommerce draws the ⓘ): every amount the store holds in US dollars, its time zone known.
   const held = bundle ? [...(bundle.disputes ?? []), ...(bundle.openDisputes ?? [])] : null;
   const gates: Gates = { usd: held != null && held.every((d) => d.currency.toUpperCase() === "USD"), zone: sel?.timeZone !== undefined };
@@ -166,6 +172,7 @@ export function FightScreen({
               startStep={startStep}
               fixture={fixture ? { questions: fixture.questions[sel.id] ?? [], answers: demoAnswers(fixture.questions[sel.id] ?? [], startStep) } : undefined}
               onSent={(id) => { setPinned(id); setSent((cur) => ({ ...cur, [id]: true })); }}
+              onHoldChange={(id, h) => { setPinned(id); setHolds((cur) => ({ ...cur, [id]: h })); }}
               gates={gates}
             />
           </>

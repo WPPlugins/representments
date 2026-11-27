@@ -1,7 +1,7 @@
 import { formatUsd } from "@/lib/currency";
 import { describeDeadline } from "@/lib/ratio-radar/deadline";
 import { monthDay } from "@/lib/ratio-radar/store-zone";
-import type { VerdictKey } from "@/lib/ratio-radar/payments-core/verdict-copy";
+import { isTooSmall, type VerdictKey } from "@/lib/ratio-radar/payments-core/verdict-copy";
 
 /**
  * The Stage A rules every app screen shares (optimization report items 2, 5,
@@ -82,18 +82,49 @@ function subject(rows: ActionRow[]): string {
 const sum = (rows: ActionRow[]) => rows.reduce((n, r) => n + r.amountCents, 0);
 const isAre = (rows: ActionRow[]) => (rows.length === 1 ? "is" : "are");
 
-/** "Fight two, refund one." / "Fight it." / "Fight both." */
+/** "Fight two. One has a low chance of winning." / "Fight it." / "Fight both." A case
+ *  below the line is never told to refund (founder ruling 2026-11-24), and one
+ *  under $25 is too small to fight, never a low chance (PR 1207 review M2). */
 function verdictMix(rows: ActionRow[]): string {
-  const order: Verdict[] = ["Fight", "Refund", "Accept"];
+  type Bucket = "Fight" | "Low" | "Small" | "Accept";
+  const bucket = (r: ActionRow): Bucket | null =>
+    r.verdict == null ? null : isTooSmall(r.verdict, r.amountCents) ? "Small" : r.verdict === "Refund" ? "Low" : r.verdict === "Fight" || r.verdict === "Accept" ? r.verdict : null;
+  const order: Bucket[] = ["Fight", "Low", "Small", "Accept"];
   const parts = order
-    .map((v) => ({ v, n: rows.filter((r) => r.verdict === v).length }))
+    .map((v) => ({ v, n: rows.filter((r) => bucket(r) === v).length }))
     .filter((p) => p.n > 0);
+  const state = (v: Bucket, n: number, alone: boolean): string => {
+    const what = v === "Low" ? "a low chance of winning" : "too small to fight";
+    const verb = v === "Low" ? (n === 1 ? "has" : "have") : n === 1 ? "is" : "are";
+    const who = alone ? (n === 1 ? "It" : n === 2 ? "Both" : `All ${word(n)}`) : n === 1 ? "One" : `${word(n).charAt(0).toUpperCase()}${word(n).slice(1)}`;
+    return `${who} ${verb} ${what}.`;
+  };
   if (parts.length === 1) {
     const { v, n } = parts[0];
+    if (v === "Low" || v === "Small") return state(v, n, true);
     return n === 1 ? `${v} it.` : n === 2 ? `${v} both.` : `${v} all ${word(n)}.`;
   }
-  const text = parts.map((p) => `${p.v.toLowerCase()} ${word(p.n)}`).join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  const acts = parts.filter((p) => p.v === "Fight" || p.v === "Accept").map((p) => `${p.v.toLowerCase()} ${word(p.n)}`).join(", ");
+  const notes = parts.filter((p) => p.v === "Low" || p.v === "Small").map((p) => state(p.v, p.n, false)).join(" ");
+  if (!acts) return notes;
+  return `${acts.charAt(0).toUpperCase()}${acts.slice(1)}.${notes ? ` ${notes}` : ""}`;
+}
+
+/** "today", "tomorrow" or "in 3 days": one deadline's days left, never the
+ *  urgency window (Build 1b finding 8). */
+export function dueWhen(days: number): string {
+  if (days <= 0) return "today";
+  return days === 1 ? "tomorrow" : `in ${days} days`;
+}
+
+/** A screen head's due part, from the same days left the case cards show:
+ *  "due in 3 days" for one, "the first is due in 3 days" for several. Null
+ *  when nothing is dated and still open. */
+export function firstDueLine(rows: Array<{ days: number | null }>): string | null {
+  const days = rows.map((r) => r.days).filter((d): d is number => d != null && d >= 0);
+  if (days.length === 0) return null;
+  const when = dueWhen(Math.min(...days));
+  return rows.length === 1 ? `due ${when}` : `the first is due ${when}`;
 }
 
 function firstDue(rows: ActionRow[], now: Date, timeZone?: string): string | null {
@@ -102,6 +133,12 @@ function firstDue(rows: ActionRow[], now: Date, timeZone?: string): string | nul
   if (!d) return null;
   if (d.days <= 0) return "The first is due today.";
   return d.days === 1 ? "The first is due tomorrow." : `The first is due in ${d.days} days.`;
+}
+
+function soonLead(rows: ActionRow[], now: Date, timeZone?: string): string {
+  const first = Math.min(...rows.map((r) => daysLeft(r.dueBy, now, timeZone)?.days ?? Number.MAX_SAFE_INTEGER));
+  const head = `${subject(rows)} worth ${dollars(sum(rows))}`;
+  return rows.length === 1 ? `${head} is due ${dueWhen(first)}.` : `${head} are due, the first ${dueWhen(first)}.`;
 }
 
 export interface ActionLine {
@@ -125,7 +162,7 @@ export function actionSentence(rows: ActionRow[], now: Date, timeZone?: string):
   switch (p.branch) {
     case "none": return { lead: "No chargebacks need you right now.", next: null, urgent: false };
     case "soon": return {
-      lead: `${subject(p.rows)} worth ${dollars(sum(p.rows))} ${isAre(p.rows)} due in the next ${URGENT_DAYS} days.`,
+      lead: soonLead(p.rows, now, timeZone),
       next: p.rows.every((r) => r.verdict != null) ? verdictMix(p.rows) : "Respond before the deadline.",
       urgent: true,
     };
@@ -258,16 +295,16 @@ const CLAIM_NOUN: Record<string, [string, string]> = {
 
 /**
  * The brief's main button in words, as v16 has it ("Fight the 2 fraud
- * claims"): the chargebacks to fight that are due in 5 days, or every one to
+ * claims"): the chargebacks to fight that are due within URGENT_DAYS, or every one to
  * fight when none is. Null when there is nothing to fight.
  */
-export function fightButtonLabel(rows: Array<{ reason: string; urgent: boolean; verdict: Verdict | null }>): string | null {
+export function fightButtonLabel(rows: Array<{ reason: string; urgent: boolean; days?: number | null; verdict: Verdict | null }>): string | null {
   const fights = rows.filter((r) => r.verdict === "Fight");
   if (fights.length === 0) return null;
   const soon = fights.filter((r) => r.urgent);
   const xs = soon.length > 0 ? soon : fights;
   const one = xs.every((r) => r.reason === xs[0].reason) ? CLAIM_NOUN[xs[0].reason] : undefined;
   if (one) return xs.length === 1 ? `Fight the ${one[0]}` : `Fight the ${xs.length} ${one[1]}`;
-  if (soon.length > 0) return xs.length === 1 ? "Fight the one due in 5 days" : `Fight the ${xs.length} due in 5 days`;
+  if (soon.length > 0) return xs.length === 1 ? (xs[0].days != null ? `Fight the one due ${dueWhen(xs[0].days)}` : "Fight the one due soonest") : `Fight the ${xs.length} due soonest`;
   return xs.length === 1 ? "Fight the chargeback" : `Fight all ${xs.length} chargebacks`;
 }

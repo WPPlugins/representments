@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { answerBody, buildBody, businessFactBody, disputeUrl } from "@/lib/ratio-radar/fight/contract";
+import { answerBody, buildBody, businessFactBody, disputeUrl, holdBody } from "@/lib/ratio-radar/fight/contract";
 import type { ClientQuestion, ClientSession } from "@/app/radar/api/fight/_lib/session";
 import type { Answer } from "@/lib/atlas/types";
 import { Brush } from "../StageAScreens";
@@ -14,7 +14,7 @@ import { fightCopy } from "./fight-copy";
 import { QuestionField } from "./QuestionField";
 import { businessFacts, businessQuestions, isBusinessQuestion } from "./business-questions";
 import { ResultPanel, type FightProgress, type ResultState } from "./ResultPanel";
-import { answerFills, fightEvidence, fightSteps, fightMeter, includedLines, QUESTION_FILLS, sentLine, whatHappened } from "./fight-flow";
+import { answerFills, answerHelps, fightEvidence, fightSteps, fightMeter, includedLines, QUESTION_FILLS, sentLine, whatHappened } from "./fight-flow";
 import { isPastDue } from "./fight-screen";
 import type { FightCaseView, FightQuestion } from "./fight-cases";
 import type { FightChannelName } from "./fight-api-types";
@@ -106,7 +106,7 @@ const twoChoice = (q: ClientQuestion) => q.shape === "choice" && (q.choices?.len
  * the response panel's place, download or send). In fixture mode the
  * questions are v16's and nothing leaves the page.
  */
-export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture, startStep = 1, onSent, gates = { usd: false, zone: false } }: {
+export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture, startStep = 1, onSent, onHoldChange, gates = { usd: false, zone: false } }: {
   c: FightCaseView;
   channel: FightChannelName;
   orderWord: "Order" | "Payment";
@@ -117,6 +117,8 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   startStep?: number;
   /** At is the server's send time, or null when it gave none (WooCommerce). */
   onSent?: (id: string, at: string | null) => void;
+  /** The don't-file mark was saved (item 8): the screen recounts what is left to fight. */
+  onHoldChange?: (id: string, hold: boolean) => void;
   /** Marlo's gates (WooCommerce draws the ⓘ; elsewhere nothing). */
   gates?: Gates;
 }) {
@@ -129,6 +131,17 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   const [error, setError] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(startStep >= 5 ? now.toISOString() : null);
   const [held, setHeld] = useState(false);
+  // The merchant's "don't file" mark (item 8): undefined until the dispute
+  // read says whether it is set, and then the control is not drawn at all.
+  const [hold, setHold] = useState<boolean | undefined>(undefined);
+  const [holdBusy, setHoldBusy] = useState(false);
+  const [holdError, setHoldError] = useState(false);
+  // Item 8: Decide says to accept, so automatic filing leaves it alone.
+  const [decideAccept, setDecideAccept] = useState(false);
+  const [decideRefund, setDecideRefund] = useState(false);
+  // Shopify sends a placed response on the due date, so for this card a
+  // placed chargeback is as good as sent: no "won't be sent" line, no mark.
+  const [placed, setPlaced] = useState(false);
   // The business facts missing when the chargeback first loaded. Kept, so the
   // step 3 list does not shift as each one is saved.
   const [bizAsked, setBizAsked] = useState<string[]>([]);
@@ -157,6 +170,11 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         const body = await res.json();
         if (cancelled || !res.ok) { if (!cancelled) setError("This chargeback couldn't load. Try again in a moment."); return; }
         if (body.state === "submitted") { setStep(5); setSentAt(null); return; }
+        // The screen counts this mark too, even when the list could not read it.
+        if (typeof body.hold === "boolean") { setHold(body.hold); onHoldChange?.(c.id, body.hold); }
+        setDecideAccept(body.decideAccept === true);
+        setDecideRefund(body.decideRefund === true);
+        setPlaced(body.placed === true);
         if (body.recheck !== undefined) setRecheck(body.recheck as { blockers: string[] } | null);
         if (body.session) {
           setSession(body.session as ClientSession);
@@ -210,7 +228,8 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   const answeredIds = new Set([...questions.filter((q) => q.answered).map((q) => q.id), ...(fixture ? Object.keys(picked).filter((id) => !isBusinessQuestion(id)) : [])]);
   const answered = questions.filter((q) => answeredIds.has(q.id)).length;
   // A "No" is an answer, but it gives the bank nothing it looks for.
-  const helped = questions.filter((q) => answeredIds.has(q.id) && picked[q.id] !== "no").length;
+  const helps = (q: ClientQuestion) => answeredIds.has(q.id) && answerHelps(q, picked[q.id]);
+  const helped = questions.filter(helps).length;
   const rows = useMemo(() => fightEvidence(c.evidence.length > 0 ? c.evidence : readEvidence ?? [], { channel, deliveredAt: c.deliveredAt }), [c, channel, readEvidence]);
   // A question that covers an evidence row (fixture mode, v16) fills that row
   // when answered yes; the list then shows evidence only, not the questions.
@@ -218,7 +237,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   const coverMode = covers.size > 0;
   const fromAnswer = (r: { id: string; state: string }) => {
     const q = r.state === "missing" ? covers.get(r.id) : undefined;
-    if (q) return answeredIds.has(q.id) && picked[q.id] !== "no" ? "yes" : answeredIds.has(q.id) ? "no" : "open";
+    if (q) return helps(q) ? "yes" : answeredIds.has(q.id) ? "no" : "open";
     // Live: an answered question that fills this row (the shipment question
     // gives the tracking number) shows it as from the answer, not missing.
     if (!coverMode && r.state === "missing" && questions.some((lq) => (QUESTION_FILLS[lq.id] ?? []).includes(r.id) && answeredIds.has(lq.id) && answerFills(picked[lq.id]))) return "yes";
@@ -248,6 +267,23 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
       setError(null);
     } catch {
       setError(copy.saveFailed);
+    }
+  }
+
+  /** Sets or clears the don't-file mark; on any failure the screen keeps what it showed. */
+  async function saveHold(want: boolean) {
+    if (holdBusy) return;
+    setHoldBusy(true);
+    setHoldError(false);
+    try {
+      const res = await api.fetch(`${api.base}/dispute`, { method: "POST", body: JSON.stringify(holdBody({ disputeId: c.id, hold: want })) });
+      const saved = res.ok ? ((await res.json()) as { hold?: unknown }).hold : undefined;
+      if (typeof saved === "boolean") { setHold(saved); onHoldChange?.(c.id, saved); }
+      else setHoldError(true);
+    } catch {
+      setHoldError(true);
+    } finally {
+      setHoldBusy(false);
     }
   }
 
@@ -377,7 +413,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
             </div>
           </>
         ) : (
-          <QuestionField key={q.id} question={q} initial={q.id === "business:timeZone" ? { timeZone: browserZone() } : undefined} onSave={(a) => answer(q, a, a.choice ?? "saved")} />
+          <QuestionField key={q.id} question={q} initial={q.id === "business:timeZone" ? { timeZone: browserZone() } : undefined} onSave={(a) => answer(q, a, a.choice ?? (Array.isArray(a.ticks) && a.ticks.length === 0 ? "none" : "saved"))} />
         )}
         <p className="s16-plain0">{biz ? "The bank needs this to know who is answering the chargeback. We ask it once." : "Each answer covers something the bank looks for on this kind of chargeback."}</p>
       </>
@@ -426,6 +462,8 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
     const canPrepare = !letter || retry || rebuild || ((letter.state === "rejected" || held) && (changed || recheckClear));
     const why = canPrepare && !busy ? notReady(session, asking, PLATFORM[channel], c.dueDate) : null;
     const openCount = asking.filter((q) => !q.answered && !q.optional).length;
+    // A direct way back to the first question still open (Build 1b, finding 7).
+    const firstOpen = asking.findIndex((q) => !q.answered && !q.optional);
     const shownWhy = !fixture && !(c.blocked && !letter) && canPrepare ? why : null;
     stepFacts.notReady = shownWhy == null ? null : session && session.blocked.length === 0 && !session.ready && openCount > 0 ? { open: openCount } : "other";
     nav = fixture
@@ -443,6 +481,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         : (
           <>
             {why ? <p className="s16-plain0" data-testid="fight-not-ready">{why}</p> : null}
+            {why && firstOpen >= 0 ? <button type="button" className="s16-textlink" onClick={() => { setStep(3); setQi(firstOpen); }}>Go to question {firstOpen + 1}</button> : null}
             <button type="button" className="s16-pri s16-wide" onClick={build} disabled={busy || why !== null}>{busy ? "Preparing your response…" : "Prepare my response"}</button>
           </>
         );
@@ -467,7 +506,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   const steps = trackerSteps({ openedAt: c.openedAt, dueBy: c.dueBy, respondedAt: shopifyHeld ? null : sentAt, responded: sent && !shopifyHeld, outcome: null, decidedAt: null }, now, c.timeZone);
   return (
     <div className="s16-dec" data-testid="fight-flow" data-step={step}>
-      <section className="s16-card" data-testid="fight-main">
+      <section className="s16-card s16-fmain" data-testid="fight-main">
         <div className="s16-flead">
           <div className="s16-lab">At stake on {orderWord.toLowerCase()} {c.ref}{c.amountCents > 0 ? ` · ${c.reason}` : ""}<ExplainButton section="fight-stake" title={`At stake on ${orderWord.toLowerCase()} ${c.ref}`} /></div>
           {c.amountCents > 0 ? <><div className="s16-big" data-testid="fight-stake">{usd(c.amountCents)}</div><Brush /></> : null}
@@ -508,6 +547,13 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
             </li>
           ))}
         </ol>
+        {hold !== undefined && !sent && !placed ? (
+          <div className="s16-hold" data-testid="fight-hold">
+            <div aria-live="polite">{hold ? <p className="s16-plain0">{copy.holdOn}</p> : decideAccept ? <p className="s16-plain0">{copy.decideAcceptOn}</p> : decideRefund ? <p className="s16-plain0">{copy.decideRefundOn}</p> : null}</div>
+            <button type="button" className="s16-textlink" onClick={() => saveHold(!hold)} aria-busy={holdBusy}>{hold ? copy.holdUndo : copy.holdButton}</button>
+            {holdError ? <p className="s16-plain0 s16-red" role="alert">{copy.saveFailed}</p> : null}
+          </div>
+        ) : null}
         {rows.length + (coverMode ? 0 : questions.length) > 0 ? (
           <>
             <div className="s16-ch s16-evh"><h3 className="s16-ct">Evidence the bank looks for</h3></div>
@@ -519,7 +565,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
                 return <li key={r.id}><span>{r.label}</span><span className={r.state === "found" ? "s16-found" : "s16-red"}>{evidenceMark(r.state === "found")}</span></li>;
               })}
               {coverMode ? null : questions.map((q) => (
-                <li key={`q-${q.id}`}><span>{q.text}</span><span className={answeredIds.has(q.id) && picked[q.id] !== "no" ? "s16-found" : "s16-mutev"}>{!answeredIds.has(q.id) ? "Not answered yet" : picked[q.id] === "no" ? "Answered" : "From your answer"}</span></li>
+                <li key={`q-${q.id}`}><span>{q.text}</span><span className={helps(q) ? "s16-found" : "s16-mutev"}>{!answeredIds.has(q.id) ? "Not answered yet" : helps(q) ? "From your answer" : "Answered"}</span></li>
               ))}
             </ul>
           </>

@@ -36,6 +36,8 @@ export interface FightCaseView {
   blocked?: string | null;
   /** False for a test chargeback, true for a live one; absent when not known. */
   livemode?: boolean;
+  /** The merchant marked it "don't file" (item 8); absent when not known. */
+  hold?: boolean;
   /** The store's zone its dates are printed in (WooCommerce); absent = UTC. */
   timeZone?: string;
   /** Built from the store's figures (fightCases), not from the Fight list alone:
@@ -66,6 +68,7 @@ export function caseFromListItem(d: FightListItem, now: Date, timeZone?: string)
     network: null, dueBy: d.dueBy, dueDate: shortDate(d.dueBy, tz), days: dl?.days ?? null, daysLabel: dl?.label ?? null,
     urgent: dl?.urgent ?? false, openedAt: d.openedAt, chance: null, verdict: null, evidence: [], deliveredAt: null,
     ...(d.livemode === undefined ? {} : { livemode: d.livemode }),
+    ...(d.hold === undefined ? {} : { hold: d.hold }),
     ...(tz ? { timeZone: tz } : {}),
   };
 }

@@ -7,10 +7,10 @@ import { dryBrushPath } from "@/lib/og/underline";
 import type { ComputedBundle } from "@/lib/ratio-radar/pipeline";
 import type { Channel } from "../_skin/CoBrand";
 import { buildModel, shares, shortDate, MIN_DECIDED, STAND_LABELS, type CaseRow, type Ranked, type StageAModel, type StandKey } from "./stage-a-model";
-import { fightButtonLabel, trackerSteps } from "./stage-a";
+import { fightButtonLabel, firstDueLine, trackerSteps } from "./stage-a";
 import { markedEvidence } from "./fight/fight-flow";
 import type { EvidenceElement } from "@/lib/ratio-radar/payments-core/evidence-readiness";
-import { verdictExplanation } from "@/lib/ratio-radar/payments-core/verdict-copy";
+import { isTooSmall, verdictExplanation, verdictLabel } from "@/lib/ratio-radar/payments-core/verdict-copy";
 import { ExplainButton, ExplainContext, ExplainScope, type ExplainSection } from "./explain-sections";
 import { ExplainSlot } from "./marlo-card";
 import * as marlo from "@/lib/marlo/sections";
@@ -288,19 +288,19 @@ const decideHref = (base: string, id: string) => `${base}/decide?case=${encodeUR
 
 function RowAction({ r, basePath }: { r: CaseRow; basePath: string }) {
   if (r.verdict === "Fight") return <Link className="s16-act" href={fightHref(basePath, r.id)}>Fight</Link>;
-  if (r.verdict) return <Link className="s16-act" href={decideHref(basePath, r.id)}>{r.verdict}</Link>;
+  if (r.verdict) return <Link className="s16-act" href={decideHref(basePath, r.id)}>{verdictLabel(r.verdict, r.amountCents)}</Link>;
   return <Link className="s16-act" href={decideHref(basePath, r.id)}>View</Link>;
 }
 
-/** The brief's buttons: the first fight, and the first refund, by deadline. */
+/** The brief's buttons: the first fight, and the first with a low chance, by deadline. */
 function BriefActions({ m, basePath, fightLabel }: { m: StageAModel; basePath: string; fightLabel?: string }) {
   const fight = m.open.find((r) => r.verdict === "Fight");
-  const refund = m.open.find((r) => r.verdict === "Refund");
+  const refund = m.open.find((r) => r.verdict === "Refund" && !isTooSmall(r.verdict, r.amountCents));
   if (!fight && !refund) return null;
   return (
     <>
       {fight ? <Link className="s16-pri rr-btn-purple" href={fightHref(basePath, fight.id)}>{fightLabel ?? `Fight ${fight.ref}`}</Link> : null}
-      {refund ? <Link className="s16-sec" href={decideHref(basePath, refund.id)}>{`Refund ${refund.ref}`}</Link> : null}
+      {refund ? <Link className="s16-sec" href={decideHref(basePath, refund.id)}>{`Low chance: ${refund.ref}`}</Link> : null}
     </>
   );
 }
@@ -316,10 +316,12 @@ export function StageAPeriod({ bundle, channel, note }: { bundle: ComputedBundle
   return <Range m={m} note={note} />;
 }
 
-/** Decide's head: how many are open and how many fall due in 5 days. */
+/** Decide's head: how many are open and when the first falls due, from the
+ *  same days left as the rows (Build 1b finding 8). */
 export function DecidePeriod({ bundle, channel }: { bundle: ComputedBundle; channel: Channel }) {
   const m = useModel(bundle, channel);
-  return <span className="s16-range">{m.open.length.toLocaleString("en-US")} open · {m.dueSoon.count.toLocaleString("en-US")} due in 5 days</span>;
+  const due = firstDueLine(m.open);
+  return <span className="s16-range">{m.open.length.toLocaleString("en-US")} open{due ? ` · ${due}` : ""}</span>;
 }
 
 function OverviewStageAInner({ bundle, channel, basePath }: { bundle: ComputedBundle; channel: Channel; basePath: string }) {
@@ -435,7 +437,7 @@ function OverviewStageAInner({ bundle, channel, basePath }: { bundle: ComputedBu
                     <td><Logo name={r.network} /></td>
                     <td>{r.ref}</td>
                     <td><DaysLeft r={r} /></td>
-                    {m.hasPlaybook ? <td className="s16-c-rec">{r.verdict ?? ""}</td> : null}
+                    {m.hasPlaybook ? <td className="s16-c-rec">{r.verdict ? verdictLabel(r.verdict, r.amountCents) : ""}</td> : null}
                     <td className="s16-n s16-c-act"><RowAction r={r} basePath={basePath} /></td>
                   </tr>
                 ))}
@@ -662,7 +664,7 @@ function DecideStageAInner({ bundle, channel, basePath, initialCase }: { bundle:
         <Brush />
         {rows.length > 0 ? <>
           <div className="s16-fsplit" aria-hidden>{fights.length > 0 ? <i style={{ flex: fights.length, background: "#7A00E6" }} /> : null}{rows.length - fights.length > 0 ? <i style={{ flex: rows.length - fights.length, background: "#D0D5DD" }} /> : null}</div>
-          <div className="s16-row3"><span>Fight {fights.length}</span><span>{refunds.length > 0 ? `Refund or accept ${refunds.length}` : ""}</span></div>
+          <div className="s16-row3"><span>Fight {fights.length}</span><span>{refunds.length > 0 ? `The rest ${refunds.length}` : ""}</span></div>
         </> : null}
         <ExplainSlot section="decide-lead" items={() => marlo.decideLead({ worth: worthTotal > 0, fights: fights.length, others: refunds.length, unrecommended: rows.length - fights.length - refunds.length, open: rows.length })} />
       </section>
@@ -691,7 +693,7 @@ function DecideStageAInner({ bundle, channel, basePath, initialCase }: { bundle:
                 </table>
               </div>
             </Card>
-            <Card title="Where to focus" sub="Each dot is an open chargeback. Bigger dots mean more money. Purple means fight, grey means refund or accept." testid="focus" marlo={marlo.focus}>
+            <Card title="Where to focus" sub="Each dot is an open chargeback. Bigger dots mean more money. Purple means fight, grey means the rest." testid="focus" marlo={marlo.focus}>
               {plotted
                 ? <div className="s16-cb"><Focus rows={rows} sel={sel} onPick={setSelId} /></div>
                 : <div className="s16-empty">This chart places each chargeback by the average chance of winning its type. None of your open chargebacks has one yet, so there is nothing to plot.</div>}
@@ -722,7 +724,7 @@ function Focus({ rows, sel, onPick }: { rows: CaseRow[]; sel: CaseRow | null; on
         const rad = 6 + 12 * Math.sqrt(r.amountCents / top);
         return (
           <g key={r.id} style={{ cursor: "pointer" }} onClick={() => onPick(r.id)}>
-            <circle cx={X(r.chance!)} cy={Y(r.amountCents)} r={rad} fill={r.verdict === "Fight" ? "rgba(122,0,230,.85)" : "#98A2B3"} stroke={r === sel ? "#101828" : "#fff"} strokeWidth="2"><title>{`${r.ref} · ${usd(r.amountCents)} · ${Math.round(r.chance! * 100)}% · ${r.verdict ?? ""}`}</title></circle>
+            <circle cx={X(r.chance!)} cy={Y(r.amountCents)} r={rad} fill={r.verdict === "Fight" ? "rgba(122,0,230,.85)" : "#98A2B3"} stroke={r === sel ? "#101828" : "#fff"} strokeWidth="2"><title>{`${r.ref} · ${usd(r.amountCents)} · ${Math.round(r.chance! * 100)}% · ${r.verdict ? verdictLabel(r.verdict, r.amountCents) : ""}`}</title></circle>
           </g>
         );
       })}

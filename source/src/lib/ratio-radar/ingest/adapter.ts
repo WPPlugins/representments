@@ -19,9 +19,8 @@ export interface DisputeIngestionAdapter {
   /**
    * Can this platform name the card's issuing bank behind a dispute?
    *
-   * Shopify can, once the Protected Customer Data request clears and it returns
-   * the card BIN, so the bank watchlist there is a "waiting on access, then
-   * waiting on volume" state that resolves.
+   * Shopify can when a dispute carries the card BIN, so the bank watchlist there
+   * waits on data rather than being a permanent gap.
    *
    * Stripe is not a flat no, and this comment used to say it was. Verified
    * against docs.stripe.com/api/charges/object on 2026-08-29:
@@ -139,7 +138,7 @@ export interface DisputeIngestionAdapter {
  * A read that did not come back whole.
  *
  * `degraded` — the platform returned usable data but withheld some fields
- * (Shopify does this for Protected Customer Data we are not approved for:
+ * (Shopify does this for a field the app has no access to:
  * HTTP 200, the field is null, an entry lands in the `errors` array). The
  * panel that needs those fields degrades; everything else is fine.
  *

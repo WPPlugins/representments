@@ -51,6 +51,7 @@ class Representments_Uninstall {
 			as_unschedule_all_actions( 'representments_daily' );
 			as_unschedule_all_actions( 'representments_outcome' );
 			as_unschedule_all_actions( 'representments_autofile' );
+			as_unschedule_all_actions( 'representments_closure' );
 		}
 		return $confirmed;
 	}

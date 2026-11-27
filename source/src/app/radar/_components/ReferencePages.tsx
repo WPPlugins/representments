@@ -64,14 +64,14 @@ const FAQ: Array<{ q: string; a: string }> = [
     a:
       "No. Fighting one you will probably lose costs you a fee and an afternoon. " +
       "We work out what each chargeback is worth and tell you which to fight, which " +
-      "to refund, and which to let go, with the reason for each. On Fight, it " +
+      "have a low chance of winning, and which to let go, with the reason for each. On Fight, it " +
       "drafts the response for each chargeback you fight.",
   },
   {
     q: "What are Recovered Dollars?",
     a:
       "The money you kept by following the advice: chargebacks you fought and won, " +
-      "plus the fees you dodged by refunding early. Nothing is counted until it " +
+      "plus the fees you saved on chargebacks you let go. Nothing is counted until it " +
       "actually happens, so it is a record of real money, not a forecast.",
   },
   {

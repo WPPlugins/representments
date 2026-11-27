@@ -35,7 +35,9 @@ export async function wooFightFetch(input: string, init: RequestInit = {}): Prom
 
   if (op.startsWith("list")) {
     await call(`${base}open`, { method: "POST", body: JSON.stringify(wooOpenBody({ scope: "list" })) });
-  } else if (op.startsWith("dispute")) {
+  } else if (op.startsWith("dispute") && (init.method ?? "GET").toUpperCase() === "GET") {
+    // A POST here sets or clears the don't-file mark on a chargeback already
+    // pushed when its screen opened: nothing to push, and no query to read.
     const id = readDisputeQuery(input);
     if (!id) {
       return new Response(JSON.stringify({ code: "missing_dispute" }), { status: 400, headers: { "content-type": "application/json" } });

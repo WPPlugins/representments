@@ -1,6 +1,6 @@
 /**
  * Marlo Stage 2 in the WooCommerce app: the 48px face in the corner, the
- * three speak-first moments, and the store's memory of them, kept in the
+ * speak-first moments (Stage 4 adds the Fight line on Plans), and the store's memory of them, kept in the
  * plugin's own WordPress option (decision B), so nothing about Marlo leaves
  * the store. Mounted only by src/woo-app/Screen.tsx: Shopify and Stripe never
  * draw it.
@@ -12,8 +12,12 @@ import { MarloFace } from "@/components/chatbot/MarloFace";
 import { FailureLines, Pieces } from "@/app/radar/_components/marlo-card";
 import { MARLO_NAME, MarloBoundary, MarloContext, MarloPanel, useReducedMotion, type Failure, type MarloStore } from "@/app/radar/_components/marlo-panel";
 import { FIXED_LINES } from "@/lib/marlo/copy";
-import { marloKey, momentText, speakFirst, type Moment, type VisitView } from "@/lib/marlo/speak";
+import { marloKey, momentText, speakFirst, type Moment, type Topic, type VisitView } from "@/lib/marlo/speak";
 import { rest, type Loaded } from "./data";
+import { fightLineApplies } from "./locked";
+
+/** A save that failed is sent again this often while the app stays open (Stage 4 review). */
+export const MARLO_RETRY_MS = 60_000;
 
 /** The storage call gives up after this long (Stage 2 plan: timeout). */
 export const MARLO_TIMEOUT_MS = 8000;
@@ -22,7 +26,7 @@ type Status = { kind: "loading" } | { kind: "ok"; view: VisitView } | { kind: Fa
 
 function isView(x: unknown): x is VisitView {
   const v = x as VisitView;
-  return !!v && typeof v === "object" && (v.previous === null || Array.isArray(v.previous)) && Array.isArray(v.said) && Array.isArray(v.told)
+  return !!v && typeof v === "object" && (v.previous === null || Array.isArray(v.previous)) && Array.isArray(v.said) && Array.isArray(v.told) && (v.topics === undefined || Array.isArray(v.topics))
     && typeof v.welcomed === "boolean" && typeof v.introduced === "boolean" && typeof v.quiet === "boolean";
 }
 
@@ -42,7 +46,7 @@ async function call(path: "visit" | "note", body: unknown, timeoutMs: number): P
 }
 
 type Ready = Extract<Loaded, { state: "ready" }>;
-type Patch = Partial<Record<"said" | "told", string[]> & Record<"welcomed" | "introduced" | "quiet", boolean>>;
+type Patch = Partial<Record<"said" | "told" | "topics", string[]> & Record<"welcomed" | "introduced" | "quiet", boolean>>;
 type Shown = { moments: Moment[]; failure: Failure | null; byUser: boolean };
 
 const union = (a?: string[], b?: string[]) => (a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined);
@@ -53,6 +57,8 @@ function mergePatch(a: Patch, b: Patch): Patch {
   const told = union(a.told, b.told);
   if (said) out.said = said;
   if (told) out.told = told;
+  const topics = union(a.topics, b.topics);
+  if (topics) out.topics = topics;
   return out;
 }
 function applyPatch(v: VisitView, p: Patch): VisitView {
@@ -61,6 +67,7 @@ function applyPatch(v: VisitView, p: Patch): VisitView {
     said: p.said ? [...new Set([...v.said, ...p.said])] : v.said,
     told: p.told ? [...new Set([...v.told, ...p.told])] : v.told,
     toldNow: p.told ? [...new Set([...(v.toldNow ?? []), ...p.told])] : v.toldNow,
+    topics: p.topics ? [...new Set([...(v.topics ?? []), ...p.topics])] : v.topics,
     welcomed: p.welcomed ?? v.welcomed,
     introduced: p.introduced ?? v.introduced,
     quiet: p.quiet ?? v.quiet,
@@ -74,7 +81,7 @@ function spoken(moments: Moment[]): string {
   ]).join(" ");
 }
 
-export function MarloHost({ loaded, children, timeoutMs = MARLO_TIMEOUT_MS }: { loaded: Exclude<Loaded, { state: "error" }>; children: ReactNode; timeoutMs?: number }) {
+export function MarloHost({ loaded, route, children, timeoutMs = MARLO_TIMEOUT_MS, retryMs = MARLO_RETRY_MS }: { loaded: Exclude<Loaded, { state: "error" }>; /** The hash route on screen; absent, no higher-plan line is said. */ route?: string; children: ReactNode; timeoutMs?: number; retryMs?: number }) {
   // The same bundle and the same now as the screens, so every figure agrees (cards note 1).
   const ready = loaded.state === "ready" ? (loaded as Ready) : null;
   const m = useMemo(() => (ready ? buildModel(ready.bundle, "woo") : null), [ready]);
@@ -134,10 +141,12 @@ export function MarloHost({ loaded, children, timeoutMs = MARLO_TIMEOUT_MS }: { 
   // once the deadline has passed (review finding 7). The slots still come
   // from the row the screen printed.
   const plan = loaded.quote?.plan ?? "free";
+  // The locked screen on show, if any: Plans standing in for Fight (Screen.tsx's rule), on a store known to be without Fight.
+  const topic: Topic | null = route !== undefined && fightLineApplies(route, loaded) ? "fight" : null;
   // recall: a tap brings back a warning already told this visit (Stage 3 fix 3).
   const momentsNow = useCallback((recall = false): Moment[] => (view
-    ? speakFirst({ open: m?.open ?? [], now: new Date(), timeZone: m?.timeZone }, view, { plan, usd: usdOnly, money: usd, base: "#", recall, figures: m !== null })
-    : []), [view, m, plan, usdOnly]);
+    ? speakFirst({ open: m?.open ?? [], now: new Date(), timeZone: m?.timeZone }, view, { plan, usd: usdOnly, money: usd, base: "#", recall, figures: m !== null, topic })
+    : []), [view, m, plan, usdOnly, topic]);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 60_000);
@@ -160,6 +169,14 @@ export function MarloHost({ loaded, children, timeoutMs = MARLO_TIMEOUT_MS }: { 
       }
     });
   }
+  // A save that failed waits in `unsaved`; send it again while the app is open,
+  // so a topic said once is not said again on the next load (Stage 4 review).
+  const resend = useRef(save);
+  resend.current = save;
+  useEffect(() => {
+    const t = setInterval(() => { if (unsaved.current) resend.current({}); }, retryMs);
+    return () => clearInterval(t);
+  }, [retryMs]);
   const note = useCallback((patch: Patch) => {
     setStatus((s) => (s.kind === "ok" ? { kind: "ok", view: applyPatch(s.view, patch) } : s));
     save(patch);
@@ -182,6 +199,8 @@ export function MarloHost({ loaded, children, timeoutMs = MARLO_TIMEOUT_MS }: { 
       ...(welcome ? { welcomed: true, ...(welcome.kind === "welcome" && welcome.intro ? { introduced: true } : {}) } : {}),
       told: moments.flatMap((x) => (x.kind === "due" ? [x.id] : [])),
       ...(moments.some((x) => x.kind === "new") ? { said: ["new"] } : {}),
+      // Said for good: once per topic, by itself or on a tap (Stage 4).
+      ...(moments.some((x) => x.kind === "plan") ? { topics: moments.flatMap((x) => (x.kind === "plan" ? [x.topic] : [])) } : {}),
     });
   }, [status.kind, note, visit]);
 
@@ -260,7 +279,7 @@ function CornerPanel({ shown, store, figures, onClose, onStepAside }: { shown: S
   // Nothing pending: say who Marlo is (until said once) and how to use him.
   const idle = !failure && !moments.length;
   const intro = (welcome?.kind === "welcome" && welcome.intro) || (idle && store !== null && !store.introduced);
-  const state = failure ? "resting" : moments.some((x) => x.kind !== "welcome") ? "noticing" : "answering";
+  const state = failure ? "resting" : moments.some((x) => x.kind === "due" || x.kind === "new") ? "noticing" : "answering";
   const [introNow] = useState(intro);
   useEffect(() => { if (introNow && idle) store?.markIntroduced(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -273,7 +292,7 @@ function CornerPanel({ shown, store, figures, onClose, onStepAside }: { shown: S
           {moments.map((x, i) => (
             <div key={i} data-moment={x.kind} data-urgent={x.kind === "due" ? "" : undefined}>
               <p><Pieces p={momentText(x)} /></p>
-              {x.kind !== "welcome" ? <a className="marlo-btn" href={x.href} onClick={onClose}>{x.button}</a> : null}
+              {x.kind === "due" || x.kind === "new" ? <a className="marlo-btn" href={x.href} onClick={onClose}>{x.button}</a> : null}
             </div>
           ))}
           {!shown.byUser ? <button type="button" className="marlo-aside" onClick={onStepAside}>{FIXED_LINES.stepAside}</button> : null}

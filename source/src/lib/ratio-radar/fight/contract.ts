@@ -75,6 +75,17 @@ export function readBuildBody(raw: unknown): BuildBody {
   return { disputeId: str(obj(raw).disputeId) };
 }
 
+/** POST /fight/dispute: mark (true) or clear (false) "don't file" on one chargeback (item 8). */
+export interface HoldBody { disputeId: string; hold: boolean }
+export function holdBody(b: HoldBody): HoldBody {
+  return { disputeId: b.disputeId, hold: b.hold };
+}
+/** `hold` is null unless the body carries a real boolean, so nothing else is read as an instruction. */
+export function readHoldBody(raw: unknown): { disputeId: string; hold: boolean | null } {
+  const o = obj(raw);
+  return { disputeId: str(o.disputeId), hold: typeof o.hold === "boolean" ? o.hold : null };
+}
+
 export interface LetterExhibit { label: string; file: File }
 export interface LetterForm { disputeId: string; letterId: string; exhibits: LetterExhibit[] }
 

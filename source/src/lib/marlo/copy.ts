@@ -85,11 +85,11 @@ export const CARDS: Record<CardId, CardCopy> = {
     working: { main: "Respond by {time} on {date}, {daysLabel}. A deadline later today shows as due today." },
   },
   20: {
-    text: { main: "Fight means we recommend sending a response. A chargeback of $25 or more is marked Fight when, on average, fighting wins back more than the response fee costs. It is marked Accept instead when a response can't include what the card network asks for on that kind of chargeback. Until you open it in Fight, we can't check that, so it shows no recommendation yet. Any other chargeback is marked Accept. An inquiry is marked Refund when it is under $25 or our estimate gives it less than an even chance, and Fight otherwise, after the same check." },
+    text: { main: "Fight means we recommend sending a response. A chargeback of $25 or more is marked Fight when, on average, fighting wins back more than the response fee costs. It is marked Accept instead when a response can't include what the card network asks for on that kind of chargeback. Until you open it in Fight, we can't check that, so it shows no recommendation yet. Any other chargeback is marked Accept. An inquiry is marked Low chance when our estimate gives it less than an even chance, and Fight otherwise, after the same check. A chargeback or inquiry under $25 is marked Too small to fight, whatever its chance. You can still fight one marked Low chance or Too small to fight." },
     working: {
-      chargebackUnder: "{amount}: under $25, so: Accept.",
+      chargebackUnder: "{amount}: under $25, so: Too small to fight.",
       chargebackOver: "{amount}: $25 or more. On average, fighting wins back more than the fee {yesno}. So: {verdict}. Our estimate uses our rules for this kind of chargeback, past results, and what we found on the order.",
-      inquiryUnder: "{amount}: under $25, so: Refund. The even-chance test is not needed.",
+      inquiryUnder: "{amount}: under $25, so: Too small to fight. The even-chance test is not needed.",
       inquiryOver: "{amount}: $25 or more. Our estimate gives it at least an even chance {yesno}. So: {verdict}.",
       blocked: "{amount}: $25 or more, and fighting wins back more than the fee on average. A response can't include what the card network asks for here, so: Accept.",
       unchecked: "{amount}: not checked yet. Open it in Fight to see whether a response can be sent.",
@@ -121,12 +121,12 @@ export const CARDS: Record<CardId, CardCopy> = {
   },
   26: {
     text: {
-      both: "Of your open chargebacks and inquiries, {fights} are marked Fight and {others} are marked refund or accept. The purple part of the bar is the ones to fight, and the grey part is the rest, including any with no recommendation yet.",
+      both: "Of your open chargebacks and inquiries, {fights} are marked Fight and {others} are marked Low chance, Too small to fight or Accept. The purple part of the bar is the ones to fight, and the grey part is the rest, including any with no recommendation yet.",
       noOthers: "Of your open chargebacks and inquiries, {fights} are marked Fight. The purple bar is the ones to fight.",
       noOthersGrey: "Of your open chargebacks and inquiries, {fights} are marked Fight. The purple bar is the ones to fight. The grey part is the ones with no recommendation yet.",
-      noFights: "None of your open chargebacks and inquiries is marked Fight, and {others} are marked refund or accept. The grey bar is the rest.",
+      noFights: "None of your open chargebacks and inquiries is marked Fight, and {others} are marked Low chance, Too small to fight or Accept. The grey bar is the rest.",
     },
-    working: { main: "Fight {fights}, refund or accept {others}." },
+    working: { main: "Fight {fights}, the rest {others}." },
   },
   27: {
     text: {
@@ -198,7 +198,8 @@ export const FIXED_LINES = {
   offline: "You're offline, so I can't load this explanation. It will load when you're back online.",
   timeout: "This explanation is taking too long to load. Try again in a moment.",
   higherDecide: "Decide tells you whether to fight or accept each chargeback.",
-  higherFight: "Fight sends a response to every chargeback you choose to fight, and you keep everything you win.",
+  // Founder 2026-11-24: the merchant presses send (0.2.7), so "Fight sends" was untrue.
+  higherFight: "With Fight, you send a response to every chargeback you choose to fight, and you keep everything you win.",
   higherButton: "See plans",
   hold: HOLD_LINE,
 } as const;

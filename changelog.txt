@@ -2,6 +2,17 @@
 
 Older releases of representments.com for WooCommerce. readme.txt lists the latest ones.
 
+= 0.2.6 =
+* Attached files must be JPEG or PNG images, 4 MB in all, the only files representments.com takes. Any other file is refused before anything is sent.
+
+= 0.2.5 =
+* Measure shows which products draw chargebacks and which customers have more than one chargeback, from product titles and a customer key hashed on your site. The free screens work them out in your browser.
+* If WooPayments returns an error when you send a response, the plugin reads the chargeback again before saying anything. It says the response went only when WooPayments shows the file it sent, or a new submission with no other file on the chargeback, shows WooPayments' own reason if it refused, and otherwise asks you not to send again until it is confirmed.
+* If a response went but the plugin did not hear back, sending again on a chargeback that has since closed now says it went and keeps it for the outcome, instead of saying nothing was sent.
+* If WooPayments already holds a saved response for a chargeback, the plugin asks before sending over it.
+* Tested with WooCommerce 11.3.
+* The admin screens use the current representments.com design for loading, sign-in and error states.
+
 = 0.2.4 =
 * The plugin's own text, its notices and its emails say chargeback, and its menu item under WooCommerce is now Chargebacks.
 

@@ -68,11 +68,11 @@ export function bundleOptions(outfile: string): BuildOptions & { metafile: true 
 }
 
 /**
- * The Decide engine. A free store computes Measure on its own site, so the
- * plugin carries code for Measure only: Decide is worked out on our server and
- * sent to paid stores alone. Shipping these files would let a free store run
- * Decide by editing one line, and would publish the methodology on
- * WordPress.org. The build refuses to write a plugin that contains any of them.
+ * The Decide engine. Measure is computed on the store's own site, so the
+ * plugin carries all of Measure's code. Decide is part of the representments.com
+ * service: its verdicts come from the server-side rule library and the outcome
+ * data behind it, which do not run in the plugin. These are those server
+ * modules, and the build refuses to write a plugin that contains any of them.
  */
 // Shared with the browser guard (engine-stays-on-server.test.ts) so the two
 // lists cannot drift. The demo generator and fixtures are server-only too.
@@ -201,6 +201,23 @@ function minor(version: string): [number, number] | null {
  * Where the plugin header's "WC tested up to" or the readme's "Tested up to"
  * is behind the live release. Empty when both match it to the minor version.
  */
+/** The id counsel gives the terms section on pooling results across stores (item 9, S3). */
+export const POOLING_CLAUSE_ID = "cross-store-pooling";
+
+/**
+ * Why a release may not ship yet: the consent box refers to a pooling clause,
+ * so the terms must carry it, with a title and text, before a zip is built.
+ */
+export function poolingClauseGap(terms: unknown): string | null {
+  const sections = (terms as { sections?: unknown } | null)?.sections;
+  const found = Array.isArray(sections)
+    ? sections.find((s) => (s as { id?: unknown })?.id === POOLING_CLAUSE_ID) as { title?: unknown; paragraphs?: unknown } | undefined
+    : undefined;
+  const ok = !!found && typeof found.title === "string" && found.title.trim() !== ""
+    && Array.isArray(found.paragraphs) && found.paragraphs.some((p) => typeof p === "string" && p.trim() !== "");
+  return ok ? null : `the terms (messages/en/terms.json) have no pooling clause with id "${POOLING_CLAUSE_ID}", which the consent box refers to`;
+}
+
 export function testedUpToGaps(header: string, readme: string, live: { wc: string; wp: string }): string[] {
   const gaps: string[] = [];
   const check = (label: string, name: string, found: string | undefined, latest: string) => {
@@ -268,6 +285,8 @@ async function main() {
     const plugin = join(ROOT, "integrations/woocommerce/representments");
     const gaps = testedUpToGaps(readFileSync(join(plugin, "representments.php"), "utf8"), readFileSync(join(plugin, "readme.txt"), "utf8"), await liveVersions());
     if (gaps.length) throw new Error(`not zipped: ${gaps.join("; ")}. Run the plugin on the new release, then raise the header.`);
+    const pooling = poolingClauseGap(JSON.parse(readFileSync(join(ROOT, "messages/en/terms.json"), "utf8")));
+    if (pooling) throw new Error(`not zipped: ${pooling}. Counsel's clause must be in the terms, and TERMS_VERSION moved, before a release.`);
     execFileSync("zip", ["-qr", "representments.zip", "representments", "-x", "*.DS_Store"], { cwd: join(ROOT, "integrations/woocommerce") });
   }
 }

@@ -17,7 +17,7 @@ export function pageHead(g: Gates, f: { period: "range" | "counts" | null; fresh
   return items;
 }
 
-/** Fight's head: "N to fight · M due in 5 days" (H20) and the mode (card 34). */
+/** Fight's head: "N to fight · the first is due in N days" (H20) and the mode (card 34). */
 export function fightHead(f: { mode: string | null }): Item[] {
   return [hold("H20"), ...(f.mode ? [card(34, { mode: f.mode })] : [])];
 }
@@ -118,7 +118,7 @@ export function recommendation(g: Gates, r: Row): Item {
   }
   if (r.verdict === "Refund" && under) return c("inquiryUnder");
   if (r.verdict === "Fight" && !under) return c("inquiryOver", { ...amount, yesno: "yes", verdict: "Fight" });
-  if (r.verdict === "Refund" && !under) return c("inquiryOver", { ...amount, yesno: "no", verdict: "Refund" });
+  if (r.verdict === "Refund" && !under) return c("inquiryOver", { ...amount, yesno: "no", verdict: "Low chance" });
   return hold("R20");
 }
 

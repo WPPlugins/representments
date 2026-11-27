@@ -82,11 +82,11 @@ class Representments_Rest {
 	/**
 	 * Marlo: saves what was shown and the "Don't open by itself" switch.
 	 *
-	 * @param WP_REST_Request $request Request with said, told, welcomed, introduced or quiet.
+	 * @param WP_REST_Request $request Request with said, told, topics, welcomed, introduced or quiet.
 	 */
 	public static function marlo_note( WP_REST_Request $request ) {
 		$patch = array();
-		foreach ( array( 'said', 'told', 'welcomed', 'introduced', 'quiet' ) as $key ) {
+		foreach ( array( 'said', 'told', 'topics', 'welcomed', 'introduced', 'quiet' ) as $key ) {
 			if ( null !== $request->get_param( $key ) ) {
 				$patch[ $key ] = $request->get_param( $key );
 			}
@@ -115,12 +115,21 @@ class Representments_Rest {
 		return array( 'nonce' => $held );
 	}
 
+	/** The option holding the terms version the merchant accepted at Connect. */
+	const TERMS_OPTION = 'representments_terms_version';
+
 	/**
-	 * The merchant clicked connect. This is the consent: nothing leaves before it.
+	 * The merchant ticked the terms box and clicked connect. This is the consent:
+	 * nothing leaves before it, and a request without the version they accepted
+	 * is refused here, before anything is sent.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 */
 	public static function connect( WP_REST_Request $request ) {
+		$terms = (string) $request->get_param( 'termsVersion' );
+		if ( 1 !== preg_match( '/^\d{4}-\d{2}-\d{2}$/', $terms ) ) {
+			return new WP_Error( 'representments_terms_required', __( 'Tick the box to agree to the terms before you connect.', 'representments' ), array( 'status' => 400 ) );
+		}
 		$nonce = wp_generate_password( 48, false, false );
 		set_transient( 'representments_connect_nonce', $nonce, 5 * MINUTE_IN_SECONDS );
 		$user    = wp_get_current_user();
@@ -131,6 +140,7 @@ class Representments_Rest {
 				'email'           => $user->user_email,
 				'referralCode'    => sanitize_text_field( (string) ( $request->get_param( 'referralCode' ) ?? get_option( 'representments_referral_code', '' ) ) ),
 				'stripeAccountId' => Representments_Payments::account_id(),
+				'termsVersion'    => $terms,
 			)
 		);
 		$headers = array( 'content-type' => 'application/json' );
@@ -161,6 +171,10 @@ class Representments_Rest {
 			return new WP_Error( 'representments_connect_failed', __( 'We could not connect this site.', 'representments' ), array( 'status' => 502 ) );
 		}
 		Representments_Store::save( $body['siteId'], $body['secret'] );
+		// The terms count as accepted only once the service says it recorded them.
+		if ( true === ( $body['termsRecorded'] ?? null ) ) {
+			update_option( self::TERMS_OPTION, $terms, false );
+		}
 		return array( 'connected' => true );
 	}
 
@@ -359,7 +373,8 @@ class Representments_Rest {
 		$clean    = function ( array $rows ) use ( &$withheld ): array {
 			$out = array();
 			foreach ( $rows as $row ) {
-				if ( Representments_Pan::contains( (string) wp_json_encode( $row ) ) ) {
+				// Field by field, so a platform id is not a card (item 14).
+				if ( Representments_Pan::in_payload( $row ) ) {
 					++$withheld;
 					continue;
 				}
@@ -372,16 +387,15 @@ class Representments_Rest {
 		foreach ( $disputes as $i => $dispute ) {
 			$disputes[ $i ]['representments'] = Representments_Orders::stage0_facts( (array) $dispute );
 		}
-		$body = (string) wp_json_encode(
-			array(
-				'disputes' => $clean( $disputes ),
-				'volumes'  => $volumes,
-				'orders'   => $clean( Representments_Orders::for_detection() ),
-				// Opening dates are cut to the store's own calendar day.
-				'timeZone' => wp_timezone_string(),
-			)
+		$bundle = array(
+			'disputes' => $clean( $disputes ),
+			'volumes'  => $volumes,
+			'orders'   => $clean( Representments_Orders::for_detection() ),
+			// Opening dates are cut to the store's own calendar day.
+			'timeZone' => wp_timezone_string(),
 		);
-		if ( Representments_Pan::contains( $body ) ) {
+		$body   = (string) wp_json_encode( $bundle );
+		if ( Representments_Pan::in_payload( $bundle ) ) {
 			return new WP_Error( 'representments_card_number', __( 'A full card number was found, so nothing was sent.', 'representments' ), array( 'status' => 422 ) );
 		}
 		$out = self::relay( Representments_Client::send( 'POST', 'bundle', $body, 'application/json', 45 ) );
@@ -420,7 +434,7 @@ class Representments_Rest {
 	 *
 	 * @param array $dispute WooPayments dispute.
 	 */
-	private static function list_summary( array $dispute ): array {
+	public static function list_summary( array $dispute ): array {
 		$card    = $dispute['payment_method_details']['card'] ?? array();
 		$charge  = $dispute['charge'] ?? '';
 		$intent  = $dispute['payment_intent'] ?? '';
@@ -452,7 +466,8 @@ class Representments_Rest {
 	 */
 	private static function send_dispute( array $payload, array $dispute ) {
 		$body = (string) wp_json_encode( $payload );
-		if ( Representments_Pan::contains( $body ) ) {
+		// Field by field, so a platform id that passes the card checks is not a card (item 14).
+		if ( Representments_Pan::in_payload( $payload ) ) {
 			return new WP_Error( 'representments_card_number', __( 'A full card number was found, so nothing was sent.', 'representments' ), array( 'status' => 422 ) );
 		}
 		$sent = Representments_Client::send( 'POST', 'sync', $body );

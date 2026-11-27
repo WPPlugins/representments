@@ -125,7 +125,7 @@ export function RadarDashboard({ bundle, upgradeUrl, fixtureNote, evidenceFetche
           <div className="max-w-[56ch]">
             <div className="rr-label">Decide</div>
             <h2 className="rr-display text-[clamp(21px,2.2vw,28px)] leading-tight mt-2">Decide tells you what to do with every chargeback.</h2>
-            <p className="mt-3 rr-body text-[18px] leading-relaxed text-[var(--color-pd-soft)]">When a chargeback arrives, Decide gives you a recommendation and the reasoning for it: fight, refund or drop, your odds of winning, and the evidence that chargeback type turns on. Win a chargeback and you keep every dollar of it.</p>
+            <p className="mt-3 rr-body text-[18px] leading-relaxed text-[var(--color-pd-soft)]">When a chargeback arrives, Decide gives you a recommendation and the reasoning for it: fight or drop, a warning when the chance of winning is low, your odds of winning, and the evidence that chargeback type turns on. Win a chargeback and you keep every dollar of it.</p>
             {upgradeUrl ? <a href={upgradeUrl} target="_top" className="rr-btn rr-btn-purple mt-6" data-cta="secondary">See plans</a> : null}
           </div>
         </section>

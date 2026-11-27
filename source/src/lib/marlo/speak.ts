@@ -10,7 +10,9 @@ import { marloTime } from "./time";
  * - 1 day left (ruling 30): the exact WooPayments deadline is 24 hours away or
  *   less and has not passed, once per chargeback. The screens' 5-day red
  *   (URGENT_DAYS) is a different rule and is not read here;
- * - new since the last visit, once per visit.
+ * - new since the last visit, once per visit;
+ * - a higher-plan line (Stage 4), once per topic, ever: the Fight line where
+ *   Plans stands in for Fight. It has no button: the merchant is on Plans.
  * Every slot is a string the screen printed for the same row (cards note 1).
  */
 
@@ -22,16 +24,24 @@ export interface VisitView {
   told: string[];
   /** The told ids told this visit: a tap may show them again (Stage 3 fix 3). */
   toldNow?: string[];
+  /** The higher-plan topics already said, kept for good. Absent from an older plugin's answer: then no line is said. */
+  topics?: string[];
   welcomed: boolean;
   introduced: boolean;
   quiet: boolean;
 }
 
+/** The higher-plan topics Marlo has a line for (the plugin keeps the same list: Representments_Marlo::TOPICS). */
+export const TOPICS = ["fight"] as const;
+export type Topic = (typeof TOPICS)[number];
+const TOPIC_LINE: Record<Topic, string> = { fight: FIXED_LINES.higherFight };
+
 type DueVariant = "dueChargeback" | "dueInquiry" | "dueNotUsd";
 export type Moment =
   | { kind: "welcome"; intro: boolean; /** false: the store has no figures yet (Stage 3 fix 1). */ figures?: false }
   | { kind: "due"; /** marloKey of the row: the told flag's key. */ id: string; variant: DueVariant; slots: Record<string, string>; button: string; href: string }
-  | { kind: "new"; ids: string[]; text: string; button: string; href: string };
+  | { kind: "new"; ids: string[]; text: string; button: string; href: string }
+  | { kind: "plan"; topic: Topic };
 
 export const DAY_MS = 24 * 3600_000;
 
@@ -49,7 +59,7 @@ export function marloKey(id: string): string {
 export function speakFirst(
   m: { open: CaseRow[]; now: Date; timeZone: string | undefined },
   v: VisitView,
-  o: { plan: RrTierId; usd: boolean; money: (cents: number) => string; base: string; /** A tap: bring back a warning told this visit. */ recall?: boolean; /** false: no figures read yet. */ figures?: boolean },
+  o: { plan: RrTierId; usd: boolean; money: (cents: number) => string; base: string; /** A tap: bring back a warning told this visit. */ recall?: boolean; /** false: no figures read yet. */ figures?: boolean; /** The locked screen the merchant is on, if any. */ topic?: Topic | null },
 ): Moment[] {
   const out: Moment[] = [];
   if (!v.welcomed) out.push({ kind: "welcome", intro: !v.introduced, ...(o.figures === false ? { figures: false as const } : {}) });
@@ -90,6 +100,8 @@ export function speakFirst(
       });
     }
   }
+
+  if (o.topic && v.topics && !v.topics.includes(o.topic)) out.push({ kind: "plan", topic: o.topic });
   return out;
 }
 
@@ -116,5 +128,6 @@ export function newSinceText(c: number, i: number, amount: string | null): strin
 export function momentText(m: Moment): Piece[] {
   if (m.kind === "welcome") return [{ text: m.figures === false ? FIXED_LINES.noFigures : FIXED_LINES.firstVisit }];
   if (m.kind === "new") return [{ text: m.text }];
+  if (m.kind === "plan") return [{ text: TOPIC_LINE[m.topic] }];
   return fill(FIXED_LINES[m.variant], m.slots);
 }

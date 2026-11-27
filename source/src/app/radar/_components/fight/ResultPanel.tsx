@@ -347,7 +347,10 @@ export function ResultPanel({
               it on the due date: true only once placed, and before that date.
               Stripe's and Woo's notes claim neither. */}
           {channel !== "shopify" || (placed && !pastDue) ? <p>{copy.fileNote}</p> : null}
-          {result.checklist.steps.length > 0 && (
+          {/* Fight's step 4 on Shopify places the file itself (Add to Shopify),
+              so the manual-filing checklist (save as PDF/A, sizes, slots) is
+              left to the chargeback page (Build 1b, finding 9). */}
+          {result.checklist.steps.length > 0 && !(flow && channel === "shopify") && (
             <div className="rr-fight-checklist">
               <h4>{copy.checklistHeading}</h4>
               {result.checklist.intro ? <p>{result.checklist.intro}</p> : null}
