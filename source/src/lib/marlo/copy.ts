@@ -33,7 +33,7 @@ export const CARDS: Record<CardId, CardCopy> = {
     },
   },
   4: {
-    text: { main: "This is the total of the chargebacks opened in the last 90 days that WooPayments now shows as won: {won}. It is the amount the customer charged back, before any fees. A chargeback opened more than 90 days ago is not counted, even if it was won this week." },
+    text: { main: "This is the total of the chargebacks opened in the last 90 days that {platform} now shows as won: {won}. It is the amount the customer charged back, before any fees. A chargeback opened more than 90 days ago is not counted, even if it was won this week." },
     working: { main: "{count} chargebacks won, adding up to {won}." },
   },
   5: {
@@ -73,15 +73,15 @@ export const CARDS: Record<CardId, CardCopy> = {
     working: { main: "{amount}." },
   },
   17: {
-    text: { main: "This is the customer's claim in plain words: Fraud, Not received, Not as described, Duplicate, Cancelled or refunded, or Other. We read it from the reason WooPayments gives for the chargeback. An inquiry is shown as Inquiry, whatever it claims." },
+    text: { main: "This is the customer's claim in plain words: Fraud, Not received, Not as described, Duplicate, Cancelled or refunded, or Other. We read it from the reason {platform} gives for the chargeback. An inquiry is shown as Inquiry, whatever it claims." },
     working: { main: "Reason: {reason}." },
   },
   18: {
-    text: { main: "{ref} is this chargeback's own reference, made from its WooPayments record. It is not your order number." },
+    text: { main: "{ref} is this chargeback's own reference, made from its {platform} record. It is not your order number." },
     working: { main: "Reference {ref}." },
   },
   19: {
-    text: { main: "WooPayments says to respond by {time} on {date}. {daysLabel} counts the days from today to that date, in your store's time zone. It turns red when 5 days or fewer are left." },
+    text: { main: "{platform} says to respond by {time} on {date}. {daysLabel} counts the days from today to that date, in your store's time zone. It turns red when 5 days or fewer are left." },
     working: { main: "Respond by {time} on {date}, {daysLabel}. A deadline later today shows as due today." },
   },
   20: {
@@ -113,9 +113,9 @@ export const CARDS: Record<CardId, CardCopy> = {
   },
   25: {
     text: {
-      connected: "Your price depends on your store's average order value. Your store is in the {band} band, so Decide is {decide} and Fight is {fight}. Paying yearly costs ten times the monthly price.",
-      decidePlan: "Your price depends on your store's average order value. Your store is in the {band} band, so Fight is {fight}. Paying yearly costs ten times the monthly price.",
-      notConnected: "Your price depends on your store's average order value. Until you connect your store, the lowest price is shown: Decide from {decideFrom} and Fight from {fightFrom}. Connect your store to see your own price.",
+      connected: "Your price depends on {priceBasis}. Your store is in the {band} band, so Decide is {decide} and Fight is {fight}. Paying yearly costs ten times the monthly price.",
+      decidePlan: "Your price depends on {priceBasis}. Your store is in the {band} band, so Fight is {fight}. Paying yearly costs ten times the monthly price.",
+      notConnected: "Your price depends on {priceBasis}. Until you connect your store, the lowest price is shown: Decide from {decideFrom} and Fight from {fightFrom}. Connect your store to see your own price.",
     },
     working: { main: "{band}: Decide {decide} a month, Fight {fight} a month; yearly is ten times the monthly price." },
   },
@@ -131,7 +131,7 @@ export const CARDS: Record<CardId, CardCopy> = {
   27: {
     text: {
       main: "This follows the chargeback in three steps. Opened shows the day it opened, in your store's time zone. Responded and Decided say Not yet until a response is sent and the customer's card issuer decides.",
-      noDate: "This follows the chargeback in three steps. Opened shows Done because WooPayments gave no opening date. Responded and Decided say Not yet until a response is sent and the customer's card issuer decides.",
+      noDate: "This follows the chargeback in three steps. Opened shows Done because {platform} gave no opening date. Responded and Decided say Not yet until a response is sent and the customer's card issuer decides.",
     },
     working: { main: "Opened {opened}. Responded: Not yet. Decided: Not yet." },
   },
@@ -140,7 +140,7 @@ export const CARDS: Record<CardId, CardCopy> = {
     working: { main: "{amount} at stake." },
   },
   30: {
-    text: { main: "WooPayments sets the deadline: respond by {time} on {date}, in your store's time zone. If no response is sent by then, the customer keeps the {amount}." },
+    text: { main: "{platform} sets the deadline: respond by {time} on {date}, in your store's time zone. If no response is sent by then, the customer keeps the {amount}." },
     working: { main: "Respond by {date}, {daysLabel}." },
   },
   31: {
@@ -156,7 +156,7 @@ export const CARDS: Record<CardId, CardCopy> = {
     working: { main: "{answers} answers included." },
   },
   34: {
-    text: { main: "Live means this is a real chargeback from WooPayments. Test mode means it is a test chargeback, so nothing real is at stake. When WooPayments doesn't say which, nothing is shown." },
+    text: { main: "Live means this is a real chargeback from {platform}. Test mode means it is a test chargeback, so nothing real is at stake. When {platform} doesn't say which, nothing is shown." },
     working: { main: "Mode: {mode}." },
   },
   35: {
@@ -173,6 +173,17 @@ export const CARDS: Record<CardId, CardCopy> = {
 };
 
 /** Every held figure shows this instead of a card (section D). */
+/**
+ * Words that differ by app, put into a card's text before its slots are
+ * filled (they are not figures, so no screen prints them). WooCommerce keeps
+ * its words exactly; Shopify's are new wording (full-Marlo build, 2026-11-27).
+ */
+export const CHANNEL_WORDS = {
+  woo: { platform: "WooPayments", priceBasis: "your store's average order value" },
+  shopify: { platform: "Shopify Payments", priceBasis: "your Shopify plan" },
+} as const;
+export type WordsChannel = keyof typeof CHANNEL_WORDS;
+
 export const HOLD_LINE = "I can't explain this figure yet. If you have a question about it, write to hello@representments.com.";
 
 /**
@@ -182,9 +193,9 @@ export const HOLD_LINE = "I can't explain this figure yet. If you have a questio
  */
 export const FIXED_LINES = {
   introduction: "I'm Marlo, your chargeback assistant. I explain each figure on your screen using your store's own numbers.",
-  firstVisit: "Tap ⓘ on a section of a screen and I'll explain the figures there, using your store's own numbers.",
+  firstVisit: "Tap the purple dot after any title and I'll explain the figures there, using your store's own numbers.",
   // Stage 3 fix 1: a store with no figures yet; founder 2026-11-23, "approved".
-  noFigures: "Your chargeback figures aren't here yet. Once they are, tap ⓘ on any section and I'll explain the figures there, using your store's own numbers.",
+  noFigures: "Your chargeback figures aren't here yet. Once they are, tap the purple dot after any title and I'll explain the figures there, using your store's own numbers.",
   dueChargeback: "{ref} is due by {time} on {date}. If no response is sent by then, the {amount} is lost.",
   dueInquiry: "{ref} is an inquiry due by {time} on {date}. If it isn't answered by then, it can turn into a chargeback.",
   dueNotUsd: "{ref} is due by {time} on {date}. If no response is sent by then, the chargeback is lost.",
@@ -192,6 +203,9 @@ export const FIXED_LINES = {
   dueButtonOther: "Open this chargeback",
   newSinceVisit: "Since your last visit, {c} new chargebacks and {i} new inquiries have come in, worth {amount}.",
   newButton: "See them",
+  // Founder 2026-11-27, approved with the purple dot: a chargeback won since the last visit.
+  won: "You won the chargeback on order {ref}. The {amount} is yours again.",
+  wonButton: "See the result",
   // Fix 10; founder 2026-11-22, "Yes to both" (via the Marlo PM).
   stepAside: "Step aside",
   error: "I can't load this explanation right now. Try again in a moment.",

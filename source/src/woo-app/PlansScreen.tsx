@@ -14,7 +14,7 @@ const COPY = {
   under: "From the authority on chargeback defense.",
   measure: "A chargeback hygiene check on your store.",
   decide: "We'll tell you when a chargeback isn't worth fighting.",
-  fight: "A custom response to every chargeback. Our expertise, built into your store.",
+  fight: "A custom response for each chargeback you choose to fight. Our expertise, built into your store.",
   fairUse: "Fair use applies",
 } as const;
 
@@ -68,8 +68,7 @@ export function PlansScreen({ quote, read, onChange }: { quote: Quote | null; re
   return (
     <div className="rep-screen">
       {/* The skin's Dot (::after) is the headline's full stop. */}
-      <h1>{COPY.headline.replace(/\.$/, "")}</h1>
-      <ExplainButton section="plans" title="your price" />
+      <h1>{COPY.headline.replace(/\.$/, "")}<ExplainButton section="plans" title="your price" /></h1>
       <ExplainSlot section="plans" items={() => quote
         ? marloPlans({ band: ATV_NAMES[quote.band], decide: `$${quote.plans.decide.monthlyUsd}`, fight: `$${quote.plans.fight.monthlyUsd}` })
         : marloPlans({ band: null, decide: `$${rrMonthlyPriceUsd("standard", rrDefaultPriceKey("woo"))}`, fight: `$${rrMonthlyPriceUsd("premium", rrDefaultPriceKey("woo"))}` })} />

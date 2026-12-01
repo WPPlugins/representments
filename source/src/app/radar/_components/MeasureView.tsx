@@ -61,8 +61,7 @@ function UpgradeTile({ tier, channel, band, upgradeUrl }: {
   return (
     <aside className="rep-uptile" data-testid="upgrade-tile">
       <p className="rep-uptile-k">{tier === "free" ? `${RR_TIERS.standard.label} and ${RR_TIERS.premium.label}` : RR_TIERS.premium.label}</p>
-      <h2 className="rep-uptile-h">{tier === "free" ? "Know which to fight, and send a response to each." : "Send a response to every chargeback."}</h2>
-      {channel === "woo" ? <ExplainButton section="upgrade-tile" title="your price" /> : null}
+      <h2 className="rep-uptile-h">{tier === "free" ? "Know which to fight, and get a response written for each one you fight." : "Get a response written for each chargeback you choose to fight."}{channel === "woo" ? <ExplainButton section="upgrade-tile" title="your price" /> : null}</h2>
       {priced ? (
         <dl className="rep-uptile-prices">
           {plans.map((t) => (

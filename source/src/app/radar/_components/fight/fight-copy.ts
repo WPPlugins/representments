@@ -7,6 +7,9 @@ import type { FightChannelName } from "./fight-api-types";
  * they read the response and file it themselves, through Shopify.
  */
 
+// Hoisted: the Shopify copy below names it (heldCopy is a function declaration).
+const SHOPIFY_HELD = heldCopy("Shopify");
+
 export const FIGHT_COPY = {
   listTitle: "Your open chargebacks",
   listEmpty: "You have no open chargebacks right now.",
@@ -25,8 +28,14 @@ export const FIGHT_COPY = {
   noLetterHeading: "We can't draft a response for this chargeback.",
   noLetterBody: "We don't have enough to build a case here. Check back, or file your own response before the deadline.",
   pendingReview: "Your response is being prepared. It will be ready to download here.",
-  rejected:
-    "This response can't be used. Check your answers and build it again, or contact us from the app's support page.",
+  // A held response is refused (review-policy.ts) and reaches the screen as
+  // `rejected`, which keeps the Build button, as on Stripe and Woo (item 10,
+  // 2026-11-29). Held means nothing of ours is placed on the chargeback.
+  rejected: SHOPIFY_HELD.held,
+  // "Answer the open questions" only when there are some.
+  rejectedNoQuestions: SHOPIFY_HELD.heldNoQuestions,
+  // Placing the file runs the demand check too (approved-letter.ts): its refusal is final.
+  refusedAtDownload: SHOPIFY_HELD.heldAtSend,
   updatePending:
     "Your updated response is being prepared. This version stays ready to download until the new one is ready.",
   answersChanged: "You changed an answer after this response was built. Build it again to make the new version.",
@@ -57,10 +66,13 @@ export const FIGHT_COPY = {
   holdButton: "Don't file this chargeback",
   holdOn: "We won't send a response to this chargeback. You can still send one yourself before the due date.",
   holdUndo: "Undo",
-  // Item 8, Decide says to accept. Approved by the founder, 2026-11-25 (PR #1219).
-  decideAcceptOn: "Decide says to accept this one, so it won't be sent automatically.",
-  // Item 8, Decide says to refund. Approved by the founder, 2026-11-25 (PR #1219).
-  decideRefundOn: "Decide says to refund this one, so it won't be sent automatically.",
+  // Item 8, Decide's verdict on the Fight screen. Approved by the founder,
+  // 2026-11-27 ("All three lines"), replacing the 2026-11-25 wording: no
+  // "refund" (ruling 2026-11-24, "low chance of winning"), and nothing about
+  // automatic sending. Under $25 both verdicts read "too small to fight", as Decide labels them.
+  decideAcceptOn: "Decide says to accept this chargeback. You can still send a response yourself before the due date.",
+  decideRefundOn: "Decide gives this chargeback a low chance of winning. You can still send a response yourself before the due date.",
+  decideTooSmallOn: "Decide marks this chargeback too small to fight. You can still send a response yourself before the due date.",
   // Approved by the founder, 2026-11-17.
   buildFailed: "We couldn't build your response. Try again.",
 
@@ -97,10 +109,11 @@ export const FIGHT_COPY = {
 
 /**
  * A response the reason-code demand check held, on a channel that runs it
- * (Woo, and Stripe from D1, founder 2026-11-11). One source, so the channels
- * say the same thing and differ only by the platform they name.
+ * (Woo, Stripe from D1, founder 2026-11-11, and Shopify from item 10,
+ * 2026-11-29). One source, so the channels say the same thing and differ only
+ * by the platform they name.
  */
-function heldCopy(platform: "WooPayments" | "Stripe") {
+function heldCopy(platform: "WooPayments" | "Stripe" | "Shopify") {
   return {
     // Approved by the founder, 2026-11-17.
     held: `This response is missing what the card network needs, so it wasn't sent. Answer the open questions and build it again, or respond in ${platform} before the due date.`,

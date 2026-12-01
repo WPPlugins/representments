@@ -1,4 +1,4 @@
-import { CARDS, HOLD_LINE, type CardId } from "./copy";
+import { CARDS, CHANNEL_WORDS, HOLD_LINE, type CardId, type WordsChannel } from "./copy";
 import type { HoldId } from "./holds";
 
 /**
@@ -37,14 +37,21 @@ export function fill(template: string, slots: Record<string, string>): Piece[] {
   return out;
 }
 
-/** The text and working line of a card item, as pieces. */
-export function render(item: CardItem): { text: Piece[]; working: Piece[] | null } {
+/** A card's text with the app's own words in (CHANNEL_WORDS), before its slots are filled. */
+function words(t: string, channel: WordsChannel): string {
+  const w: Record<string, string> = CHANNEL_WORDS[channel];
+  return t.replace(/\{(platform|priceBasis)\}/g, (_, k: string) => w[k]);
+}
+
+/** The text and working line of a card item, as pieces, in the app's own words. */
+export function render(item: CardItem, channel: WordsChannel): { text: Piece[]; working: Piece[] | null } {
   const c = CARDS[item.card];
-  const text = c.text[item.variant];
+  const raw = c.text[item.variant];
+  const text = raw === undefined ? undefined : words(raw, channel);
   if (text === undefined) throw new Error(`Marlo: card ${item.card} has no variant ${item.variant}`);
   const working = item.working === null ? null : c.working[item.working];
   if (item.working !== null && working === undefined) throw new Error(`Marlo: card ${item.card} has no working line ${item.working}`);
-  return { text: fill(text, item.slots), working: working == null ? null : fill(working, item.slots) };
+  return { text: fill(text, item.slots), working: working == null ? null : fill(words(working, channel), item.slots) };
 }
 
 /** Plain text of pieces (for tests and the linter). */

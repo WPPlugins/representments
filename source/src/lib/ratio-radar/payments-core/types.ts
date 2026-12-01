@@ -9,6 +9,7 @@
  */
 
 import type { Ce3Eligibility } from "./ce3";
+import type { HarvestFacts } from "./harvest-facts";
 
 /** The card brands a store's settled sales and disputes are counted under. */
 export type CardNetwork = "visa" | "mastercard" | "amex" | "discover";
@@ -165,6 +166,15 @@ export interface RrDispute {
    * Null/absent on Shopify, which publishes no equivalent anywhere.
    */
   ce3?: Ce3Eligibility | null;
+  /**
+   * The outcome harvest's facts about this chargeback (card country and
+   * funding, wallet, case type, 3-D Secure, risk, flags and counts), in the
+   * form a kept row may hold: codes, flags and numbers, never a date or an id.
+   * Stored on rr_dispute_snapshots.harvest, where the database merges each
+   * write into what is stored, so a later push that carries less erases
+   * nothing (src/lib/ratio-radar/app-outcomes/harvest.ts).
+   */
+  harvest?: HarvestFacts | null;
 }
 
 /**

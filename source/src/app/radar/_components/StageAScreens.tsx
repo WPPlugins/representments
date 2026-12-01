@@ -82,8 +82,7 @@ export function Brief({ lead, rest, urgent, actions, explain }: { lead: string; 
     <>
       <div className={`s16-brief${urgent ? " is-red" : ""}`} data-testid="action-line" role="status">
         <Icon d={urgent ? ALERT : INFO} />
-        <div className="s16-tx"><b>{lead}</b>{rest ? ` ${rest}` : ""}</div>
-        {explain ? <ExplainButton section={explain.section} title="this line" /> : null}
+        <div className="s16-tx"><b>{lead}</b>{rest ? ` ${rest}` : ""}{explain ? <ExplainButton section={explain.section} title="this line" /> : null}</div>
         {actions ? <div className="s16-acts">{actions}</div> : null}
       </div>
       {explain ? <ExplainSlot section={explain.section} items={explain.items} /> : null}
@@ -94,7 +93,7 @@ export function Brief({ lead, rest, urgent, actions, explain }: { lead: string; 
 function Card({ title, sub, tools, children, testid, marlo: items }: { title: string; sub?: string; tools?: ReactNode; children: ReactNode; testid: ExplainSection; marlo?: () => Item[] }) {
   return (
     <section className="s16-card" data-testid={testid}>
-      <div className="s16-ch"><div><h2 className="s16-ct">{title}</h2>{sub ? <div className="s16-ss">{sub}</div> : null}</div><ExplainButton section={testid} title={title} />{tools}</div>
+      <div className="s16-ch"><div><h2 className="s16-ct">{title}<ExplainButton section={testid} title={title} /></h2>{sub ? <div className="s16-ss">{sub}</div> : null}</div>{tools}</div>
       {items ? <ExplainSlot section={testid} items={items} title={title} /> : null}
       {children}
     </section>
@@ -373,7 +372,7 @@ function OverviewStageAInner({ bundle, channel, basePath }: { bundle: ComputedBu
       </section>
 
       <section className="s16-secbox" data-testid="open-now">
-        <div className="s16-sech"><h2 className="s16-st">Open right now</h2><div className="s16-ss">As of today · not affected by the date range</div><ExplainButton section="open-now" title="Open right now" /></div>
+        <div className="s16-sech"><h2 className="s16-st">Open right now<ExplainButton section="open-now" title="Open right now" /></h2><div className="s16-ss">As of today · not affected by the date range</div></div>
         <ExplainSlot section="open-now" items={() => marlo.openNow(gates, { needs: usd(totalOpen), due: usd(m.dueSoon.value), fight: m.hasPlaybook ? usd(m.toFight.value) : null })} />
         <div className="s16-kgrid" style={{ gridTemplateColumns: `repeat(${m.hasPlaybook ? 3 : 2}, minmax(0, 1fr))` }}>
           <Tile title="Needs response" count={m.open.length} value={totalOpen} mini={<MiniBar segs={needSegs(m.open)} testid="mini-need" />} />
@@ -383,7 +382,7 @@ function OverviewStageAInner({ bundle, channel, basePath }: { bundle: ComputedBu
       </section>
 
       <section className="s16-secbox" data-testid="this-period">
-        <div className="s16-sech"><h2 className="s16-st">In this period</h2><div className="s16-ss">{m.periodLabel}</div><ExplainButton section="this-period" title="In this period" /></div>
+        <div className="s16-sech"><h2 className="s16-st">In this period<ExplainButton section="this-period" title="In this period" /></h2><div className="s16-ss">{m.periodLabel}</div></div>
         <ExplainSlot section="this-period" items={() => marlo.thisPeriod(gates, { opened: usd(m.opened.value), wonCount: won.count.toLocaleString("en-US"), wonValue: usd(won.value) })} />
         <div className="s16-kgrid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
           <div className="s16-k"><div className="s16-kh">Opened</div><div className="s16-kl">Chargebacks</div><div className="s16-kv">{m.opened.count.toLocaleString("en-US")}</div><div className="s16-kl">Total value</div><div className="s16-kv">{usd(m.opened.value)}</div></div>
@@ -766,8 +765,7 @@ function Detail({ r, m, bundle, basePath, gates }: { r: CaseRow; m: StageAModel;
   return (
     <section className="s16-card" data-testid="decide-detail" aria-live="polite">
       <div className="s16-ch">
-        <div><h2 className="s16-ct">{m.orderWord} {r.ref}</h2><div className="s16-ss">{r.reason} · {r.network}</div></div>
-        <ExplainButton section="decide-detail" title={`${m.orderWord} ${r.ref}`} />
+        <div><h2 className="s16-ct">{m.orderWord} {r.ref}<ExplainButton section="decide-detail" title={`${m.orderWord} ${r.ref}`} /></h2><div className="s16-ss">{r.reason} · {r.network}</div></div>
         <span className={`s16-dleft${r.urgent ? " is-red" : ""}`}>{r.daysLabel ?? ""}</span>
       </div>
       <ExplainSlot section="decide-detail" items={() => marlo.decideDetail(gates, marloRow(r, m, r.dueBy ? shortDate(r.dueBy, m.timeZone) : null), {
@@ -793,7 +791,7 @@ function Detail({ r, m, bundle, basePath, gates }: { r: CaseRow; m: StageAModel;
       </ol>
       {ev.length > 0 ? (
         <>
-          <div className="s16-ch" style={{ borderTop: "1px solid var(--s16-line)" }}><h3 className="s16-ct">Evidence the bank looks for</h3><ExplainButton section="decide-evidence" title="the evidence the card issuer looks for" /></div>
+          <div className="s16-ch" style={{ borderTop: "1px solid var(--s16-line)" }}><h3 className="s16-ct">Evidence the bank looks for<ExplainButton section="decide-evidence" title="the evidence the card issuer looks for" /></h3></div>
           <ExplainSlot section="decide-evidence" items={marlo.decideEvidence} />
           <ul className="s16-ev" data-testid="decide-evidence">
             {ev.map((e) => <li key={e.id}><span>{e.label}</span><span className={e.state === "found" || e.fromAnswer ? "s16-found" : "s16-red"}>{e.mark}</span></li>)}
@@ -815,9 +813,14 @@ function Detail({ r, m, bundle, basePath, gates }: { r: CaseRow; m: StageAModel;
 type ExplainProps = { onExplain?: (section: ExplainSection) => void };
 const NO_EXPLAIN = () => {};
 
-/** The ⓘ on WooCommerce only: these screens are shared with Shopify and Stripe. */
+/**
+ * The ⓘ on WooCommerce and Shopify; never Stripe. Shopify draws it only inside
+ * the Shopify host's scope (ShopifyMarlo.tsx), so a screen drawn anywhere else
+ * with the "shopify" default (the demo workspace, a test) draws none.
+ */
 function Explainable({ channel, onExplain, children }: { channel: Channel; onExplain?: ExplainProps["onExplain"]; children: ReactNode }) {
   const outer = useContext(ExplainContext);
+  if (channel === "shopify" && outer?.open !== undefined) return <>{children}</>;
   if (channel !== "woo") return <ExplainContext.Provider value={null}>{children}</ExplainContext.Provider>;
   // The WooCommerce app holds one scope at its root (src/woo-app/Screen.tsx); a screen drawn on its own gets its own.
   if (outer?.open !== undefined) return <>{children}</>;

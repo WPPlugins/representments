@@ -5,9 +5,14 @@ import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
 import type { Checklist } from "@/lib/atlas/checklist";
 import { ExhibitUploads, exhibitFiles } from "./ExhibitUploads";
+import { AI_ORDER_EXHIBIT_LABEL } from "@/lib/ratio-radar/fight/ai-order";
+
+/** The upload slot a saved yes opens; not one of the response's own exhibits, so it has no description. */
+const AI_ORDER_EXHIBIT = { kind: "exhibit" as const, label: AI_ORDER_EXHIBIT_LABEL, description: "" };
 import { businessFieldLabel, fightCopy, formatDueDate } from "./fight-copy";
 import { fightApi } from "./fight-api";
 import { WooSend } from "./WooSend";
+import { marloFiled } from "../marlo-file";
 import type { FightChannelName } from "./fight-api-types";
 
 export type ResultState =
@@ -68,6 +73,7 @@ function LetterDownload({
   placed = false,
   filled = false,
   flow = false,
+  aiOrderExhibit = false,
 }: {
   disputeId?: string;
   letterId: string;
@@ -80,8 +86,10 @@ function LetterDownload({
   filled?: boolean;
   /** Fight's step 4 (v16): Send only, no download link. */
   flow?: boolean;
+  /** Item 16 step 3: the merchant said yes to the AI-shopping-assistant question, and it was saved. */
+  aiOrderExhibit?: boolean;
 }) {
-  const exhibits = exhibitFiles(checklist);
+  const exhibits = aiOrderExhibit ? [...exhibitFiles(checklist), AI_ORDER_EXHIBIT] : exhibitFiles(checklist);
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [status, setStatus] = useState<DownloadStatus>({ phase: "idle" });
   const [placeStatus, setPlaceStatus] = useState<PlaceStatus>({ phase: "idle" });
@@ -99,7 +107,7 @@ function LetterDownload({
   }
 
   /** The place-endpoint codes the screen has its own sentence for. Anything else falls back to placeFailed. */
-  const EXPLAINED = new Set(["past_due", "already_filed", "test_dispute", "too_large", "too_many_pages", "bad_image", "unsupported_claim", "card_number_found"]);
+  const EXPLAINED = new Set(["past_due", "already_filed", "test_dispute", "too_large", "too_many_pages", "bad_image", "unsupported_claim", "card_number_found", "not_approved"]);
 
   /** Maps a place-endpoint error body to the merchant-facing sentence for it (see fight-copy.ts). */
   function placeErrorCopy(error: string | undefined): string {
@@ -118,6 +126,10 @@ function LetterDownload({
         return copy.downloadBadImage;
       case "unsupported_claim":
         return copy.placeUnsupportedClaim;
+      // The demand check held it at placing (approved-letter.ts, item 10):
+      // retrying cannot help, so the held line, not "try again".
+      case "not_approved":
+        return copy.refusedAtDownload;
       default:
         return copy.placeFailed;
     }
@@ -140,6 +152,7 @@ function LetterDownload({
           });
         }
         setPlaceStatus({ phase: "error", message: error === "card_number_found" ? (reason ?? copy.cardNumber) : placeErrorCopy(error) });
+        if (error === "not_approved") onProgress?.("held");
         return;
       }
       if ((body as { alreadyPlaced?: boolean }).alreadyPlaced) {
@@ -149,6 +162,8 @@ function LetterDownload({
       }
       setPlaceStatus({ phase: "placed" });
       onProgress?.("placed");
+      // Art A: on Shopify the response leaves Fight here; Marlo files it in his tray.
+      marloFiled();
     } catch (err) {
       Sentry.captureException(err, { tags: { route: "fight-place" }, extra: { disputeId: disputeId ?? null } });
       setPlaceStatus({ phase: "error", message: copy.placeFailed });
@@ -262,6 +277,7 @@ export function ResultPanel({
   openQuestions = true,
   downloadFilled = false,
   flow = false,
+  aiOrderExhibit = false,
 }: {
   result: ResultState;
   disputeId?: string;
@@ -278,6 +294,8 @@ export function ResultPanel({
   downloadFilled?: boolean;
   /** Fight's step 4 on Stripe and Woo (v16): only the send, under the flow's own list. */
   flow?: boolean;
+  /** Item 16 step 3: offer the order-confirmation upload (a saved yes). */
+  aiOrderExhibit?: boolean;
 }) {
   const copy = fightCopy(channel);
   switch (result.state) {
@@ -328,7 +346,7 @@ export function ResultPanel({
           <>
             {result.updatePending ? <p className="s16-plain">{copy.updatePending}</p> : null}
             {!result.updatePending && result.answersChanged ? <p className="s16-plain">{copy.answersChanged}</p> : null}
-            <LetterDownload disputeId={disputeId} letterId={result.letterId} checklist={result.checklist} channel={channel} onProgress={onProgress} placed={placed} filled={downloadFilled} flow />
+            <LetterDownload disputeId={disputeId} letterId={result.letterId} checklist={result.checklist} channel={channel} onProgress={onProgress} placed={placed} filled={downloadFilled} flow aiOrderExhibit={aiOrderExhibit} />
           </>
         );
       }
@@ -382,7 +400,7 @@ export function ResultPanel({
               )}
             </div>
           )}
-          <LetterDownload disputeId={disputeId} letterId={result.letterId} checklist={result.checklist} channel={channel} onProgress={onProgress} placed={placed} filled={downloadFilled} />
+          <LetterDownload disputeId={disputeId} letterId={result.letterId} checklist={result.checklist} channel={channel} onProgress={onProgress} placed={placed} filled={downloadFilled} aiOrderExhibit={aiOrderExhibit} />
         </div>
       );
     default: {

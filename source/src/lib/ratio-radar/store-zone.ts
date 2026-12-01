@@ -36,14 +36,27 @@ export function normalizeTimeZone(value: unknown): string | undefined {
       // Etc/GMT signs run the other way: UTC+10 is Etc/GMT-10.
       return `Etc/GMT${sign === "+" ? "-" : "+"}${h}`;
     }
-    return formats(v) ? v : undefined;
+    // Kept as written even where Intl has no offset zones (older Safari and
+    // Firefox): the formatters below shift by the offset themselves, so the
+    // store's clock never depends on the browser (Item 4 fix 4).
+    return v;
   }
   if (!NAMED.test(v)) return undefined;
   return formats(v) ? v : undefined;
 }
 
+/** A fixed offset zone ("+05:30") as minutes east of UTC; null for a named zone. */
+function offsetMinutes(zone: string): number | null {
+  const off = OFFSET.exec(zone);
+  if (!off) return null;
+  const [, sign, hh, mm] = off;
+  return (sign === "-" ? -1 : 1) * (Number(hh) * 60 + Number(mm));
+}
+
 /** An instant's calendar day, "YYYY-MM-DD", in the zone (UTC when none). */
 export function localDay(ms: number, zone?: string): string {
+  const shift = zone ? offsetMinutes(zone) : null;
+  if (shift !== null) return new Date(ms + shift * 60_000).toISOString().slice(0, 10);
   if (!zone) return new Date(ms).toISOString().slice(0, 10);
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ms));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
@@ -52,6 +65,8 @@ export function localDay(ms: number, zone?: string): string {
 
 /** An instant in ms as the zone prints it (UTC when none). */
 export function formatInstant(ms: number, opts: Intl.DateTimeFormatOptions, zone?: string): string {
+  const shift = zone ? offsetMinutes(zone) : null;
+  if (shift !== null) return new Intl.DateTimeFormat("en-US", { ...opts, timeZone: "UTC" }).format(new Date(ms + shift * 60_000));
   return new Intl.DateTimeFormat("en-US", { ...opts, timeZone: zone ?? "UTC" }).format(new Date(ms));
 }
 

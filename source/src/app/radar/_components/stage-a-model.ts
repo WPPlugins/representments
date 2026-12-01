@@ -135,6 +135,9 @@ export function winRate(rows: Array<{ stand: StandKey; amountCents: number }>): 
 
 export interface CaseRow {
   id: string;
+  /** The platform's order id, where it gave one (a Shopify gid): Marlo's
+   *  free-plan link opens it in the Shopify admin. */
+  orderId?: string | null;
   ref: string;
   amountCents: number;
   reason: ReasonGroup;
@@ -289,7 +292,7 @@ export function buildModel(bundle: ComputedBundle, channel: Channel, now: Date =
     const chance = typeChance(v?.p);
     const worthCents = chance == null ? null : worthOf(chance, d.amountCents, feeCents);
     return {
-      id: d.id, ref: caseRef("CB", d.id), amountCents: d.amountCents, reason: reasonGroup(d), network: NETWORK_NAMES[d.network],
+      id: d.id, orderId: d.orderId ?? null, ref: caseRef("CB", d.id), amountCents: d.amountCents, reason: reasonGroup(d), network: NETWORK_NAMES[d.network],
       stage: d.status === "inquiry" ? "inquiry" : "open", dueBy: d.evidenceDueBy ?? null, dueDate: shortDate(d.evidenceDueBy, tz),
       days: dl?.days ?? null, daysLabel: dl?.label ?? null, urgent: dl?.urgent ?? false, openedAt: d.openedAt ?? null,
       respondedAt: d.evidenceSentOn ?? null, verdict: v?.verdict ?? null, chance, worthCents, stand: "needs",

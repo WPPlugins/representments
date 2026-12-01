@@ -28,7 +28,7 @@ class Representments_Marlo {
 	const MAX_IDS = 500;
 
 	/** The moments that can be said once per visit. */
-	const MOMENTS = array( 'new' );
+	const MOMENTS = array( 'new', 'won' );
 
 	/** The higher-plan topics whose line is said once, ever (the app keeps the same list: speak.ts TOPICS). */
 	const TOPICS = array( 'fight' );
@@ -61,6 +61,11 @@ class Representments_Marlo {
 			// "New" was already said this visit: a chargeback that arrived since
 			// stays out of the set, so the next visit calls it new (Stage 3 review).
 			$ids = array_values( array_intersect( $ids, $rec['ids'] ) );
+		}
+		if ( in_array( 'won', $rec['said'], true ) ) {
+			// "Won" was already said this visit: a chargeback that closes since
+			// stays in the set, so the next visit can still say it was won.
+			$ids = array_slice( array_values( array_merge( $ids, array_diff( $rec['ids'], $ids ) ) ), 0, self::MAX_IDS );
 		}
 		$rec['ids']  = $ids;
 		$rec['last'] = $now;

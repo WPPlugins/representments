@@ -6,12 +6,16 @@
  */
 import { brandToNetwork, inferNetwork } from "@/lib/ratio-radar/ingest/card-brand";
 import type { CardNetwork, DisputeCategory, DisputeStatus, EvidenceSignals, RrDispute } from "@/lib/ratio-radar/payments-core";
+import type { HarvestFacts, KeptEvidence } from "@/lib/ratio-radar/payments-core/harvest-facts";
 import { readCe3Eligibility } from "./ce3-eligibility";
 import { localDay, normalizeTimeZone } from "../store-zone";
 
 export type RawCard = {
   brand?: string | null;
   network_reason_code?: string | null;
+  /** chargeback | inquiry | compliance | block | resolution. Stays
+   *  `chargeback` through an appeal; the status says appeal. */
+  case_type?: string | null;
 } | null;
 
 export type RawDispute = {
@@ -27,6 +31,15 @@ export type RawDispute = {
   /** Expanded to the charge object so the in-person check below can run. */
   charge?: string | {
     id?: string | null;
+    amount?: number | null;
+    amount_refunded?: number | null;
+    /** Stripe's own risk read on the payment (outcome harvest). */
+    outcome?: {
+      network_status?: string | null;
+      risk_level?: string | null;
+      risk_score?: number | null;
+      rule?: string | { id?: string | null } | null;
+    } | null;
     payment_method_details?: RawPmd;
     /** The Stripe customer on the charge, an id string unless expanded. Read
      *  only to derive the hashed customer key in ingest.ts, never stored. */
@@ -36,10 +49,13 @@ export type RawDispute = {
    *  payment by either this or the charge, so both are stored. */
   payment_intent?: string | { id?: string | null } | null;
   payment_method_details?: { card?: RawCard } | null;
+  is_charge_refundable?: boolean | null;
   /** Stripe's deadline lives on a sub-object, in UNIX SECONDS, not on the
    * dispute root and not in ISO. */
   evidence_details?: {
     due_by?: number | null;
+    /** automatic | manual | not_submitted | ... */
+    submission_method?: string | null;
     // Stripe's own Visa CE 3.0 verdict, read off whatever the list response
     // carries. NOT VERIFIED against a live list call: the published list and
     // retrieve samples both omit these fields, and the samples are trimmed, so
@@ -61,7 +77,23 @@ export type RawDispute = {
 
 export type RawPmd = {
   type?: string | null;
-  card?: { brand?: string | null } | null;
+  card?: {
+    brand?: string | null;
+    country?: string | null;
+    funding?: string | null;
+    regulated_status?: string | null;
+    /** Read only to count earlier chargebacks on the same card; never kept. */
+    fingerprint?: string | null;
+    wallet?: { type?: string | null } | null;
+    network_token?: { used?: boolean | null } | null;
+    three_d_secure?: { result?: string | null; electronic_commerce_indicator?: string | null } | null;
+    stored_credential_usage?: string | null;
+    transaction_link_id?: string | null;
+    /** In Stripe's SDK types but "for internal use only"; null today. Read
+     *  when present so the bank appears the day Stripe turns them on. */
+    iin?: string | null;
+    issuer?: string | null;
+  } | null;
   // The issuing bank, by NAME, on the two card-present rails. Stripe exposes
   // it nowhere else — a card-not-present charge has no issuer and no BIN.
   card_present?: { issuer?: string | null } | null;
@@ -92,7 +124,7 @@ const CARD_PRESENT_TYPES = new Set(["card_present", "interac_present"]);
  *  every card-not-present charge — Stripe simply does not carry it there, so
  *  this returns null rather than guessing from brand or country. */
 export function chargeIssuerName(pmd: RawPmd | undefined): string | null {
-  const name = (pmd?.card_present?.issuer ?? pmd?.interac_present?.issuer ?? "").trim();
+  const name = (pmd?.card_present?.issuer ?? pmd?.interac_present?.issuer ?? pmd?.card?.issuer ?? "").trim();
   return name.length > 0 ? name : null;
 }
 
@@ -205,7 +237,9 @@ export function mapDispute(raw: RawDispute, opts: { timeZone?: string } = {}): R
     // The dispute carries both identities. Storing only the charge is what
     // made the payment-detail panel find nothing for pi_-keyed payments.
     paymentIntentId: paymentIntentIdOf(raw.payment_intent),
-    issuerBin: null, // Stripe exposes no BIN on any rail — never fabricated
+    // Stripe exposes no BIN to apps today. `card.iin` is read only when Stripe
+    // sends it, and only as 6 to 8 digits; never fabricated.
+    issuerBin: chargeIin(raw.charge),
     // The bank BY NAME, which Stripe does give on card-present rails. It
     // arrives here directly rather than through BIN lookup, so
     // `resolveIssuerNames` (which only fills when a BIN is present and the
@@ -250,5 +284,90 @@ export function mapDispute(raw: RawDispute, opts: { timeZone?: string } = {}): R
     platformStatus: raw.status?.trim() || null,
     products: null,
     deliveredAt: null,
+    harvest: stripeHarvest(raw, card),
   };
+}
+
+function chargeIin(charge: RawDispute["charge"]): string | null {
+  if (!charge || typeof charge !== "object") return null;
+  const iin = (charge.payment_method_details?.card?.iin ?? "").trim();
+  return /^\d{6,8}$/.test(iin) ? iin : null;
+}
+
+const token = (v: unknown): string | null => {
+  if (typeof v !== "string") return null;
+  const t = v.trim().toLowerCase();
+  return t.length > 0 ? t : null;
+};
+
+/**
+ * The outcome harvest's Stripe facts (plan Task 4), in kept form: codes, flags
+ * and scores, never an id, a fingerprint or a date. A charge that was not
+ * expanded gives nothing, rather than a guess.
+ */
+export function stripeHarvest(raw: RawDispute, card: RawCard): HarvestFacts | null {
+  const out: HarvestFacts = {};
+  const ev: KeptEvidence = {};
+  const put = <K extends keyof HarvestFacts>(k: K, v: HarvestFacts[K] | null | undefined) => {
+    if (v !== null && v !== undefined) out[k] = v;
+  };
+  put("caseType", token(card?.case_type));
+  put("submissionMethod", token(raw.evidence_details?.submission_method));
+  put("cardBrand", token(card?.brand));
+  if (typeof raw.is_charge_refundable === "boolean") ev.charge_refundable = raw.is_charge_refundable;
+
+  const ch = raw.charge && typeof raw.charge === "object" ? raw.charge : null;
+  const c = ch?.payment_method_details?.card ?? null;
+  if (ch) {
+    const country = (c?.country ?? "").trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(country)) out.cardCountry = country;
+    put("cardFunding", token(c?.funding));
+    put("regulatedStatus", token(c?.regulated_status));
+    put("wallet", token(c?.wallet?.type));
+    put("threeDSecure", token(c?.three_d_secure?.result));
+    put("riskLevel", token(ch.outcome?.risk_level));
+    const score = ch.outcome?.risk_score;
+    if (typeof score === "number" && Number.isFinite(score)) out.riskScore = score;
+
+    if (typeof ch.amount_refunded === "number" && typeof ch.amount === "number") {
+      ev.partial_refund = ch.amount_refunded > 0 && ch.amount_refunded < ch.amount;
+    }
+    if (typeof c?.network_token?.used === "boolean") ev.network_token = c.network_token.used;
+    const eci = Number.parseInt((c?.three_d_secure?.electronic_commerce_indicator ?? "").trim(), 10);
+    if (Number.isFinite(eci) && eci >= 0 && eci <= 9) ev.eci = eci;
+    if (c && "stored_credential_usage" in c) ev.stored_credential = !!token(c.stored_credential_usage);
+    if (c && "transaction_link_id" in c) ev.transaction_linked = !!(c.transaction_link_id ?? "").trim();
+    const net = token(ch.outcome?.network_status);
+    if (net) ev.approved_by_network = net === "approved_by_network";
+    if (ch.outcome && "rule" in ch.outcome) {
+      const rule = ch.outcome.rule;
+      ev.radar_rule_matched = typeof rule === "string" ? rule.trim().length > 0 : !!rule?.id;
+    }
+  }
+  if (Object.keys(ev).length > 0) out.evidence = ev;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * Earlier chargebacks on the same card, per dispute id, counted from the card
+ * fingerprint across the disputes read. Only the count leaves this function;
+ * the fingerprint does not. A dispute whose charge was not expanded, or has no
+ * fingerprint, is left out rather than counted as zero.
+ */
+export function priorChargebacksOnCard(raws: RawDispute[]): Map<string, number> {
+  const byCard = new Map<string, { id: string; created: number }[]>();
+  for (const r of raws) {
+    const id = (r.id ?? "").trim();
+    const ch = r.charge && typeof r.charge === "object" ? r.charge : null;
+    const fp = (ch?.payment_method_details?.card?.fingerprint ?? "").trim();
+    if (!id || !fp || typeof r.created !== "number") continue;
+    const list = byCard.get(fp) ?? [];
+    list.push({ id, created: r.created });
+    byCard.set(fp, list);
+  }
+  const out = new Map<string, number>();
+  for (const list of byCard.values()) {
+    for (const d of list) out.set(d.id, list.filter((o) => o.created < d.created).length);
+  }
+  return out;
 }

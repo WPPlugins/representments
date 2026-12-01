@@ -1,5 +1,6 @@
 import type { Json } from "@/lib/knowledge/database.types";
 import type { KnowledgeClient } from "@/lib/knowledge/supabase";
+import { cleanHarvest, readinessToEvidence, type HarvestFacts } from "@/lib/ratio-radar/payments-core/harvest-clean";
 import type {
   CardNetwork,
   DisputeCategory,
@@ -88,6 +89,13 @@ export interface DisputeSnapshotRow {
   delivered_at?: string | null;
   /** Per-store one-way customer hash, for the repeat-customer list. */
   customer_key?: string | null;
+  /**
+   * The outcome harvest's facts (migration 20261128120000): codes, flags and
+   * numbers, never a date or an id. Written on every row, `{}` when the
+   * platform gave none; a database trigger merges each write into what is
+   * stored, so nothing here can erase a fact an earlier sync kept.
+   */
+  harvest?: HarvestFacts & Json;
 }
 
 /** Pure mapping: domain dispute → row. */
@@ -142,6 +150,9 @@ export function toDisputeRow(
     products: d.products && d.products.length > 0 ? d.products : null,
     delivered_at: d.deliveredAt ?? null,
     customer_key: d.customerKey ?? null,
+    // On every row, never null: the column is NOT NULL and the merge trigger
+    // treats {} as "nothing new". Dropped and retried before the migration.
+    harvest: cleanHarvest(d.harvest) as HarvestFacts & Json,
   };
 }
 
@@ -286,7 +297,42 @@ export async function upsertDisputeSnapshots(
 }
 
 const STAGE0_COLUMNS = ["platform_status", "products", "delivered_at", "customer_key"];
-const OPTIONAL_COLUMNS = ["is_test", ...STAGE0_COLUMNS];
+const OPTIONAL_COLUMNS = ["is_test", ...STAGE0_COLUMNS, "harvest"];
+
+/**
+ * Store each assessed chargeback's evidence readiness on its snapshot, in kept
+ * form (outcome harvest, plan Task 2): it is computed only while a chargeback
+ * is open, and the kept row at close reads it from here. The merge trigger
+ * keeps the snapshot's other facts. Never throws: a failed save costs the
+ * harvest one fact, never the sync.
+ */
+export async function saveEvidenceHarvest(
+  db: Db,
+  rrMerchantId: string,
+  processor: string,
+  readiness: Record<string, import("@/lib/ratio-radar/payments-core").EvidenceSignals>,
+): Promise<void> {
+  for (const [disputeId, signals] of Object.entries(readiness)) {
+    try {
+      const evidence = readinessToEvidence(signals);
+      if (Object.keys(evidence).length === 0) continue;
+      const { error } = await db
+        .from("rr_dispute_snapshots")
+        .update({ harvest: { evidence } } as never)
+        .eq("rr_merchant_id", rrMerchantId)
+        .eq("processor", processor)
+        .eq("dispute_id", disputeId);
+      // Before the migration the column is missing: no point trying the rest.
+      if (error) {
+        console.warn("[radar] saveEvidenceHarvest failed", error.code, error.message);
+        return;
+      }
+    } catch (err) {
+      console.warn("[radar] saveEvidenceHarvest threw", err instanceof Error ? err.message : String(err));
+      return;
+    }
+  }
+}
 
 /**
  * The optional column an unknown-column error names, or null. PostgREST

@@ -30,6 +30,16 @@ export const FONT_FILES: [string, string][] = [
 ];
 
 /**
+ * Rive Marlo (src/app/radar/_components/marlo-rive.tsx): his file and the
+ * @rive-app/canvas-lite runtime's wasm, shipped in assets/marlo/ so nothing
+ * loads from a CDN. The app finds them through window.REPRESENTMENTS.assets.
+ */
+export const MARLO_FILES: [string, string][] = [
+  [join(ROOT, "public/brand/marlo/marlo.riv"), "marlo.riv"],
+  [join(ROOT, "public/brand/marlo/rive.wasm"), "rive.wasm"],
+];
+
+/**
  * React comes from WordPress, never from the bundle (guideline 13, and Plugin
  * Check's inlined_react_dom error): each import reads the global that WP's
  * react, react-dom and react-jsx-runtime scripts define.
@@ -279,6 +289,8 @@ async function main() {
   copyFileSync(join(ROOT, "public/brand/wordmark.svg"), join(ASSETS, "wordmark.svg"));
   mkdirSync(join(ASSETS, "fonts"), { recursive: true });
   for (const [from, name] of FONT_FILES) copyFileSync(from, join(ASSETS, "fonts", name));
+  mkdirSync(join(ASSETS, "marlo"), { recursive: true });
+  for (const [from, name] of MARLO_FILES) copyFileSync(from, join(ASSETS, "marlo", name));
 
   if (process.argv.includes("--zip")) {
     // A zip is a release: it must be tested up to the live versions (fix plan 2026-11-15).

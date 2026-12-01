@@ -14,6 +14,7 @@ import { MethodView } from "./ReferencePages";
 import { LoadErrorScreen, LoadingScreen, StateScreen } from "../_skin/StateScreen";
 import { UnreadablePaymentsPanel } from "./unreadable-payments";
 import { syncFailedMessage } from "./state-copy";
+import { TermsScreen } from "./TermsScreen";
 
 /**
  * The Stripe workspace twin of RadarBoot. Same loading / onboarding / error
@@ -51,12 +52,23 @@ const evidenceFetcher: EvidenceFetcher = async (disputeId) => {
   return body.readiness ? { readiness: body.readiness, risk: body.risk ?? null } : null;
 };
 
+/** Item 9 S2: the acceptance, with the workspace session cookie. */
+export const acceptStripeTerms = (termsVersion: string) =>
+  fetch("/radar/api/workspace/terms", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ termsVersion }),
+  });
+
 type State =
   | { phase: "loading" }
   | { phase: "signin" } // no/expired session — instruct, don't alarm
   | { phase: "onboarding" } // connected and working, just no data to score yet
   | { phase: "unreadable"; methods: string[] } // trading, but no card brand we count
   | { phase: "error"; message: string }
+  // Item 9 S2: the install has not accepted the live terms (the dashboard's 428).
+  | { phase: "terms"; reaccept: boolean }
   | { phase: "ready"; bundle: ComputedBundle; upgradeUrl?: string };
 
 /**
@@ -139,8 +151,14 @@ export function StripeBoot({
           upgradeUrl?: string | null;
           error?: string;
           methods?: string[];
+          reaccept?: boolean;
         };
         if (cancelled) return;
+        // Item 9 S2: after install, before any figure.
+        if (res.status === 428 && body.error === "terms_required") {
+          setState({ phase: "terms", reaccept: body.reaccept === true });
+          return;
+        }
         if (res.status === 401 || res.status === 403) {
           // No session (or the install is gone). The fix is a fresh entry
           // from Stripe, so instruct rather than alarm.
@@ -204,6 +222,9 @@ export function StripeBoot({
   }
   if (state.phase === "signin") {
     return <StripeSignIn />;
+  }
+  if (state.phase === "terms") {
+    return <TermsScreen channel="stripe" reaccept={state.reaccept} accept={acceptStripeTerms} onAccepted={() => retry(true)} />;
   }
   if (state.phase === "onboarding") {
     return <StripeOnboardingPanel onRefresh={() => retry(true)} />;

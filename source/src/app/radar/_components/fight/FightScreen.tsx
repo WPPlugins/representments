@@ -8,6 +8,7 @@ import { Brief } from "../StageAScreens";
 import { FightSoon } from "../FightSoon";
 import { firstDueLine } from "../stage-a";
 import { StripeSignIn } from "../StripeBoot";
+import { TermsScreen } from "../TermsScreen";
 import { fightApi } from "./fight-api";
 import { FightFlow } from "./FightFlow";
 import { caseFromListItem, fightCases, type FightCaseView } from "./fight-cases";
@@ -23,6 +24,7 @@ type State =
   | { phase: "loading" }
   | { phase: "plan_required" }
   | { phase: "signin" }
+  | { phase: "terms"; reaccept: boolean }
   | { phase: "error"; message: string }
   | { phase: "ready"; cases: FightCaseView[] };
 
@@ -76,6 +78,8 @@ export function FightScreen({
   const [pinned, setPinned] = useState<string | null>(null);
   // Marks set or cleared on this screen (item 8), over what the list read.
   const [holds, setHolds] = useState<Record<string, boolean>>({});
+  // Bumped once the terms are accepted (item 9 S2), so the list is read again.
+  const [reloadN, setReloadN] = useState(0);
   const orderWord = channel === "stripe" ? "Payment" : "Order";
 
   useEffect(() => {
@@ -92,6 +96,11 @@ export function FightScreen({
       try {
         const res = await api.fetch(`${api.base}/list`);
         if (cancelled) return;
+        if (res.status === 428 && api.acceptTerms) {
+          const t = (await res.json().catch(() => ({}))) as { reaccept?: boolean };
+          if (!cancelled) setState({ phase: "terms", reaccept: t.reaccept === true });
+          return;
+        }
         if (res.status === 402) return setState({ phase: "plan_required" });
         if (channel === "stripe" && (res.status === 401 || res.status === 403)) return setState({ phase: "signin" });
         if (!res.ok) return setState({ phase: "error", message: "Your chargebacks couldn't load. Try again in a moment." });
@@ -115,8 +124,12 @@ export function FightScreen({
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel]);
+  }, [channel, reloadN]);
 
+  if (state.phase === "terms") {
+    const accept = fightApi(channel).acceptTerms!;
+    return <TermsScreen channel={channel === "stripe" ? "stripe" : "shopify"} reaccept={state.reaccept} accept={accept} onAccepted={() => { setState({ phase: "loading" }); setReloadN((n) => n + 1); }} />;
+  }
   if (state.phase === "plan_required") return <FightSoon basePath={basePath} />;
   if (state.phase === "signin") return <StripeSignIn />;
 

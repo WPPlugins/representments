@@ -305,10 +305,14 @@
   [data-rep-skin] .s16 h1.s16-stateh { font-size: 24px; }
 }
 
-/* Marlo's ⓘ on a card header (WooCommerce only, Marlo Stage 0). Flat: no
-   border or fill, the brand purple, a 32px tap target. */
-.s16 .s16-info { margin-left: auto; margin-top: -6px; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--s16-p2); cursor: pointer; }
-.s16 .s16-info svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.s16 .s16-info:focus-visible { outline: 2px solid var(--s16-p2); outline-offset: 2px; }
-.s16 .s16-sech > .s16-info { position: absolute; top: -6px; right: 0; margin: 0; }
-.s16 .s16-ch > .s16-info + * { margin-left: 0; }
+/* Marlo's purple dot (founder, 2026-11-27: it replaces the ⓘ). A full stop
+   set right after the words it explains, the brand Dot's proportions a little
+   larger, on an invisible tap target. Flat: no border, fill or glow. */
+.s16 .s16-info, .rep-screen .s16-info { position: relative; display: inline-block; width: .42em; min-width: 9px; height: 1em; margin: 0 0 0 .06em; padding: 0; border: 0; background: none; vertical-align: baseline; cursor: pointer; font: inherit; line-height: inherit; color: inherit; }
+.s16 .s16-info::after, .rep-screen .s16-info::after { content: ""; position: absolute; inset: -12px -10px; }
+.s16 .s16-dot, .rep-screen .s16-dot { position: absolute; left: 0; bottom: .08em; width: max(.26em, 6px); height: max(.26em, 6px); border-radius: 50%; background: #7A00E6; }
+.s16 .s16-info:focus-visible, .rep-screen .s16-info:focus-visible { outline: 2px solid var(--s16-p2, #7A00E6); outline-offset: 3px; border-radius: 4px; }
+/* A screen headline already ends in the brand Dot: with Marlo's dot there, his is the full stop. */
+[data-rep-skin] .rep-screen h1:has(> .s16-info)::after { content: none; }
+/* One dot, not a bullet and a dot: where Marlo's dot ends the hero label, its bullet goes. */
+.s16-lab:has(> .s16-info) > i { display: none; }

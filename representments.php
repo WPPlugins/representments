@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       representments.com for WooCommerce
  * Plugin URI:        https://representments.com/apps
- * Description:       See every WooCommerce chargeback and its deadline for free, and send a response to each one for one flat monthly price.
- * Version:           0.3.0
+ * Description:       See every open WooPayments chargeback and its deadline free with Measure. Decide tells you which to fight, and Fight writes the response.
+ * Version:           0.4.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'REPRESENTMENTS_VERSION', '0.3.0' );
+define( 'REPRESENTMENTS_VERSION', '0.4.0' );
 define( 'REPRESENTMENTS_FILE', __FILE__ );
 define( 'REPRESENTMENTS_DIR', plugin_dir_path( __FILE__ ) );
 

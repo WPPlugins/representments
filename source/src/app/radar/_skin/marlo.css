@@ -158,3 +158,14 @@
   outline: 2px solid var(--marlo-purple);
   outline-offset: 2px;
 }
+
+/* Rive Marlo (marlo-rive.tsx). Once the file has loaded, the canvas draws him
+   and the drawn face underneath is hidden: in the corner the whole face, in the
+   panel only the figure, so the office around him stays. */
+.marlo-rive[data-marlo-rive="on"][data-variant="corner"] > svg { visibility: hidden; }
+.marlo-rive[data-marlo-rive="on"][data-variant="panel"] [data-p="rig"] { visibility: hidden; }
+/* Art B: a file that draws the office itself (its `office` input, see
+   marlo-rive.tsx) replaces the drawn desk and props too. A cached older file
+   has no office of its own, so the drawn one stays. */
+.marlo-rive[data-marlo-rive="on"][data-variant="panel"][data-marlo-office] [data-p="set"],
+.marlo-rive[data-marlo-rive="on"][data-variant="panel"][data-marlo-office] [data-p="ground"] { visibility: hidden; }

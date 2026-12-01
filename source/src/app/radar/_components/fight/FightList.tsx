@@ -7,6 +7,7 @@ import { SkinBand } from "../../_skin/SkinBand";
 import { RR_TIERS } from "@/lib/ratio-radar/product";
 import { FightSoon } from "../FightSoon";
 import { StripeSignIn } from "../StripeBoot";
+import { TermsScreen } from "../TermsScreen";
 import { fightApi } from "./fight-api";
 import { fightCopy, formatDisputeAmount, formatDueDate } from "./fight-copy";
 import type { FightChannelName } from "./fight-api-types";
@@ -33,6 +34,7 @@ type State =
   | { phase: "loading" }
   | { phase: "plan_required" }
   | { phase: "signin" }
+  | { phase: "terms"; reaccept: boolean }
   | { phase: "error"; message: string }
   | { phase: "ready"; disputes: FightListItem[] };
 
@@ -52,6 +54,8 @@ export function FightList({
   channel?: FightChannelName;
 }) {
   const [state, setState] = useState<State>({ phase: "loading" });
+  // Bumped once the terms are accepted (item 9 S2), so the list is read again.
+  const [reloadN, setReloadN] = useState(0);
   const api = fightApi(channel);
   const copy = fightCopy(channel);
 
@@ -61,6 +65,11 @@ export function FightList({
       try {
         const res = await api.fetch(`${api.base}/list`);
         if (cancelled) return;
+        if (res.status === 428 && api.acceptTerms) {
+          const t = (await res.json().catch(() => ({}))) as { reaccept?: boolean };
+          if (!cancelled) setState({ phase: "terms", reaccept: t.reaccept === true });
+          return;
+        }
         if (res.status === 402) {
           setState({ phase: "plan_required" });
           return;
@@ -85,7 +94,12 @@ export function FightList({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel]);
+  }, [channel, reloadN]);
+
+  if (state.phase === "terms") {
+    // Only Shopify and Stripe reach this phase (the 428 check needs acceptTerms).
+    return <TermsScreen channel={channel === "stripe" ? "stripe" : "shopify"} reaccept={state.reaccept} accept={api.acceptTerms!} onAccepted={() => { setState({ phase: "loading" }); setReloadN((n) => n + 1); }} />;
+  }
 
   if (state.phase === "plan_required") {
     return <FightSoon basePath={basePath} />;

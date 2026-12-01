@@ -8766,43 +8766,46 @@
     font-size: 24px;
   }
 }
-:where(#representments-app) .s16 .s16-info {
-  margin-left: auto;
-  margin-top: -6px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
+:where(#representments-app) .s16 .s16-info, :where(#representments-app) .rep-screen .s16-info {
+  position: relative;
+  display: inline-block;
+  width: .42em;
+  min-width: 9px;
+  height: 1em;
+  margin: 0 0 0 .06em;
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: none;
-  color: var(--s16-p2);
+  vertical-align: baseline;
   cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
 }
-:where(#representments-app) .s16 .s16-info svg {
-  width: 20px;
-  height: 20px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-:where(#representments-app) .s16 .s16-info:focus-visible {
-  outline: 2px solid var(--s16-p2);
-  outline-offset: 2px;
-}
-:where(#representments-app) .s16 .s16-sech > .s16-info {
+:where(#representments-app) .s16 .s16-info::after, :where(#representments-app) .rep-screen .s16-info::after {
+  content: "";
   position: absolute;
-  top: -6px;
-  right: 0;
-  margin: 0;
+  inset: -12px -10px;
 }
-:where(#representments-app) .s16 .s16-ch > .s16-info + * {
-  margin-left: 0;
+:where(#representments-app) .s16 .s16-dot, :where(#representments-app) .rep-screen .s16-dot {
+  position: absolute;
+  left: 0;
+  bottom: .08em;
+  width: max(.26em, 6px);
+  height: max(.26em, 6px);
+  border-radius: 50%;
+  background: #7A00E6;
+}
+:where(#representments-app) .s16 .s16-info:focus-visible, :where(#representments-app) .rep-screen .s16-info:focus-visible {
+  outline: 2px solid var(--s16-p2, #7A00E6);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+:where(#representments-app) [data-rep-skin] .rep-screen h1:has(> .s16-info)::after {
+  content: none;
+}
+:where(#representments-app) .s16-lab:has(> .s16-info) > i {
+  display: none;
 }
 :where(#representments-app) .marlo-launch, :where(#representments-app) .marlo-panel {
   --spring-easing: linear(
@@ -9050,6 +9053,15 @@
 :where(#representments-app) .marlo-x:focus-visible, :where(#representments-app) .marlo-aside:focus-visible, :where(#representments-app) .marlo-sw:focus-visible, :where(#representments-app) .marlo-btn:focus-visible, :where(#representments-app) .marlo-link:focus-visible, :where(#representments-app) .marlo-launch:focus-visible {
   outline: 2px solid var(--marlo-purple);
   outline-offset: 2px;
+}
+:where(#representments-app) .marlo-rive[data-marlo-rive="on"][data-variant="corner"] > svg {
+  visibility: hidden;
+}
+:where(#representments-app) .marlo-rive[data-marlo-rive="on"][data-variant="panel"] [data-p="rig"] {
+  visibility: hidden;
+}
+:where(#representments-app) .marlo-rive[data-marlo-rive="on"][data-variant="panel"][data-marlo-office] [data-p="set"], :where(#representments-app) .marlo-rive[data-marlo-rive="on"][data-variant="panel"][data-marlo-office] [data-p="ground"] {
+  visibility: hidden;
 }
 @property --tw-rotate-x {
   syntax: "*";

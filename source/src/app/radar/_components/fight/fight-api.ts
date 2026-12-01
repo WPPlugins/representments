@@ -18,6 +18,12 @@ import type { FightChannelName } from "./fight-api-types";
 export interface FightApi {
   base: string;
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * Item 9 S2: records the terms acceptance on Shopify and Stripe, whose Fight
+   * routes answer 428 terms_required until it is on record. Woo has none: its
+   * terms are taken at Connect (S3).
+   */
+  acceptTerms?: (termsVersion: string) => Promise<Response>;
 }
 
 async function cookieFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -34,7 +40,8 @@ async function cookieFetch(input: string, init: RequestInit = {}): Promise<Respo
 
 export function fightApi(channel: FightChannelName = "shopify"): FightApi {
   if (channel === "woo") return { base: `${wooConfig().rest}fight`, fetch: wooFightFetch };
+  const termsBody = (termsVersion: string) => ({ method: "POST", body: JSON.stringify({ termsVersion }) });
   return channel === "stripe"
-    ? { base: "/radar/api/workspace/fight", fetch: cookieFetch }
-    : { base: "/radar/api/fight", fetch: (u, i) => authedFetch(u, i) };
+    ? { base: "/radar/api/workspace/fight", fetch: cookieFetch, acceptTerms: (v) => cookieFetch("/radar/api/workspace/terms", termsBody(v)) }
+    : { base: "/radar/api/fight", fetch: (u, i) => authedFetch(u, i), acceptTerms: (v) => authedFetch("/radar/api/terms", termsBody(v)) };
 }

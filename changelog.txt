@@ -2,6 +2,21 @@
 
 Older releases of representments.com for WooCommerce. readme.txt lists the latest ones.
 
+= 0.3.0 =
+* Connect this store now asks you to tick a box agreeing to the terms first, and sends the version you agreed to.
+* On the Fight plan, when a chargeback closes that you did not send a response to, such as one you accepted, its result is sent with no customer details and is not counted as a win or a loss.
+
+= 0.2.9 =
+* Marlo opens by itself once to tell you what Fight does, when you open Fight on a plan without it. The Don't open by itself switch stops that.
+
+= 0.2.8 =
+* Marlo, your chargeback assistant, explains the figures on each screen when you tap ⓘ, using your store's own numbers.
+* Marlo speaks first on your first visit, when a chargeback is 24 hours from its deadline, and when new chargebacks have come in since your last visit. The Don't open by itself switch stops that.
+* What Marlo has told you is kept on your site and is removed when you delete the plugin.
+
+= 0.2.7 =
+* Removed the optional automatic filing. Responses are sent only when you press Send.
+
 = 0.2.6 =
 * Attached files must be JPEG or PNG images, 4 MB in all, the only files representments.com takes. Any other file is refused before anything is sent.
 

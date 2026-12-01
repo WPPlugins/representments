@@ -49,18 +49,20 @@ export function ExplainScope({ onExplain, children }: { onExplain?: (section: Ex
   return <ExplainContext.Provider value={value}>{children}</ExplainContext.Provider>;
 }
 
-const INFO = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01";
-
-/** The ⓘ for one header; nothing outside WooCommerce. */
+/**
+ * Marlo's purple dot for one title (founder, 2026-11-27: it replaces the ⓘ).
+ * Callers put it right after the words it explains, inside the heading on a
+ * titled card; it draws only where an ExplainContext is provided.
+ */
 export function ExplainButton({ section, title }: { section: ExplainSection; title: string }) {
   const ctx = useContext(ExplainContext);
   if (!ctx) return null;
   const expanded = ctx.open === undefined ? undefined : ctx.open === section;
   return (
     <button type="button" className="s16-info" data-section={section} aria-expanded={expanded} aria-label={`Marlo, your chargeback assistant. Explain ${title}`} onClick={() => ctx.onExplain(section)}
-      // Tapping the ⓘ leaves focus on it, so Escape must close the panel from here too.
+      // Tapping the dot leaves focus on it, so Escape must close the panel from here too.
       onKeyDown={(e) => { if (e.key === "Escape" && expanded) { e.stopPropagation(); ctx.onExplain(section); } }}>
-      <svg viewBox="0 0 24 24" aria-hidden><path d={INFO} /></svg>
+      <span className="s16-dot" aria-hidden="true" />
     </button>
   );
 }

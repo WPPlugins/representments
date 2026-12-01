@@ -1,5 +1,6 @@
 import type {
   DisputePrescription,
+  EvidenceSignals,
   PolicyRecommendation,
   RatioEstimate,
   RatioSubject,
@@ -49,6 +50,9 @@ export interface RadarStore {
 
   upsertDisputeSnapshots(disputes: RrDispute[]): Promise<void>;
   upsertVolumeSnapshots(processor: string, volumes: RrMonthlyVolume[]): Promise<void>;
+  /** Save each assessed chargeback's evidence flags on its snapshot, for the
+   *  outcome harvest. Optional; must never throw. */
+  saveEvidenceHarvest?(processor: string, signals: Record<string, EvidenceSignals>): Promise<void>;
 
   /** The read-back the whole pipeline computes from. Brand-less rows are
    *  dropped rather than defaulted into a brand — see `fromDisputeRow`. */

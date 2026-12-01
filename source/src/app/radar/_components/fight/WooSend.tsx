@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EXHIBIT_UPLOAD_COPY, STRIPE_SEND_COPY, WOO_DRAFT_COPY, WOO_SEND_COPY } from "./fight-copy";
 import type { FightApi } from "./fight-api";
+import { marloFiled } from "../marlo-file";
 
 type Status =
   | { phase: "idle" }
@@ -59,6 +60,8 @@ export function WooSend({ api, buildForm, onProgress, channel = "woo", flow = fa
 
   const sentWith = (sentAt: unknown) => {
     onProgress?.("sent", typeof sentAt === "string" ? sentAt : undefined);
+    // Art A: Marlo files it in his tray, wherever he is drawn.
+    marloFiled();
     setStatus({ phase: "sent" });
   };
 

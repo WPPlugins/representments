@@ -41,7 +41,7 @@ export function ExhibitUploads({
         return (
           <div key={exhibit.label} className="rr-fight-exhibit">
             <label htmlFor={inputId}>
-              {exhibit.label} — {exhibit.description}
+              {exhibit.description ? `${exhibit.label} — ${exhibit.description}` : exhibit.label}
             </label>
             <input id={inputId} type="file" accept={EXHIBIT_ACCEPT} onChange={(e) => onChange(exhibit.label, e.target.files?.[0] ?? null)} />
           </div>

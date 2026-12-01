@@ -11,6 +11,7 @@ import { marloTime } from "./time";
  *   less and has not passed, once per chargeback. The screens' 5-day red
  *   (URGENT_DAYS) is a different rule and is not read here;
  * - new since the last visit, once per visit;
+ * - won since the last visit, once per visit (founder 2026-11-27);
  * - a higher-plan line (Stage 4), once per topic, ever: the Fight line where
  *   Plans stands in for Fight. It has no button: the merchant is on Plans.
  * Every slot is a string the screen printed for the same row (cards note 1).
@@ -39,8 +40,9 @@ const TOPIC_LINE: Record<Topic, string> = { fight: FIXED_LINES.higherFight };
 type DueVariant = "dueChargeback" | "dueInquiry" | "dueNotUsd";
 export type Moment =
   | { kind: "welcome"; intro: boolean; /** false: the store has no figures yet (Stage 3 fix 1). */ figures?: false }
-  | { kind: "due"; /** marloKey of the row: the told flag's key. */ id: string; variant: DueVariant; slots: Record<string, string>; button: string; href: string }
+  | { kind: "due"; /** marloKey of the row: the told flag's key. */ id: string; /** The deadline, ms: an open panel drops the line once it passes (Item 4 fix 3). */ at: number; variant: DueVariant; slots: Record<string, string>; button: string; href: string }
   | { kind: "new"; ids: string[]; text: string; button: string; href: string }
+  | { kind: "won"; id: string; slots: Record<string, string>; button: string; href: string }
   | { kind: "plan"; topic: Topic };
 
 export const DAY_MS = 24 * 3600_000;
@@ -56,10 +58,13 @@ export function marloKey(id: string): string {
   return id.slice(id.lastIndexOf(":") + 1);
 }
 
+/** A chargeback the store has won, as the screens name it. */
+export interface WonRow { id: string; ref: string; amountCents: number; orderId?: string | null }
+
 export function speakFirst(
-  m: { open: CaseRow[]; now: Date; timeZone: string | undefined },
+  m: { open: CaseRow[]; /** Chargebacks now won: the line names those open at the last visit. */ won?: WonRow[]; now: Date; timeZone: string | undefined },
   v: VisitView,
-  o: { plan: RrTierId; usd: boolean; money: (cents: number) => string; base: string; /** A tap: bring back a warning told this visit. */ recall?: boolean; /** false: no figures read yet. */ figures?: boolean; /** The locked screen the merchant is on, if any. */ topic?: Topic | null },
+  o: { plan: RrTierId; usd: boolean; money: (cents: number) => string; base: string; /** Where a chargeback opens on the free plan (Decide locked), from its key and its order (Shopify's order page); WooPayments when absent. */ freeHref?: (key: string, orderId: string | null) => string; /** A tap: bring back a warning told this visit. */ recall?: boolean; /** false: no figures read yet. */ figures?: boolean; /** The locked screen the merchant is on, if any. */ topic?: Topic | null },
 ): Moment[] {
   const out: Moment[] = [];
   if (!v.welcomed) out.push({ kind: "welcome", intro: !v.introduced, ...(o.figures === false ? { figures: false as const } : {}) });
@@ -71,19 +76,19 @@ export function speakFirst(
     .map((r) => ({ r, at: r.dueBy && !/^\d{4}-\d{2}-\d{2}$/.test(r.dueBy) ? Date.parse(r.dueBy) : NaN }))
     .filter(({ r, at }) => at > now && at - now <= DAY_MS && !told.has(marloKey(r.id)))
     .sort((a, b) => a.at - b.at);
-  for (const { r } of due) {
+  for (const { r, at } of due) {
     const time = marloTime(r.dueBy, m.timeZone);
     if (m.timeZone === undefined || time === null || r.dueDate === null) continue;
     const variant: DueVariant = r.stage === "inquiry" ? "dueInquiry" : o.usd ? "dueChargeback" : "dueNotUsd";
     const fight = o.plan === "premium";
     out.push({
-      kind: "due", id: marloKey(r.id), variant,
+      kind: "due", id: marloKey(r.id), at, variant,
       slots: { ref: r.ref, time, date: r.dueDate, ...(variant === "dueChargeback" ? { amount: o.money(r.amountCents) } : {}) },
       button: fight ? FIXED_LINES.dueButtonFight : FIXED_LINES.dueButtonOther,
       // The same links the screen's own row uses (StageAScreens fightHref, decideHref).
       // On Measure Decide is locked, so the chargeback opens in WooPayments.
       href: fight ? `${o.base}/fight/${encodeURIComponent(r.id)}`
-        : o.plan === "free" ? wooPaymentsDisputeUrl(marloKey(r.id))
+        : o.plan === "free" ? (o.freeHref ?? wooPaymentsDisputeUrl)(marloKey(r.id), r.orderId ?? null)
         : `${o.base}/decide?case=${encodeURIComponent(r.id)}`,
     });
   }
@@ -96,7 +101,21 @@ export function speakFirst(
       const cents = fresh.reduce((s, r) => s + r.amountCents, 0);
       out.push({
         kind: "new", ids: fresh.map((r) => r.id), text: newSinceText(fresh.length - inq, inq, o.usd ? o.money(cents) : null),
-        button: FIXED_LINES.newButton, href: `${o.base}/`,
+        button: FIXED_LINES.newButton, href: o.base === "#" ? "#/" : o.base,
+      });
+    }
+  }
+
+  // Won since the last visit (founder 2026-11-27), once per visit, in USD.
+  // "See the result" opens the chargeback on the platform, where its result is.
+  if (v.previous !== null && o.usd && !v.said.includes("won")) {
+    const before = new Set(v.previous);
+    for (const r of m.won ?? []) {
+      const key = marloKey(r.id);
+      if (!before.has(key)) continue;
+      out.push({
+        kind: "won", id: key, slots: { ref: r.ref, amount: o.money(r.amountCents) },
+        button: FIXED_LINES.wonButton, href: (o.freeHref ?? wooPaymentsDisputeUrl)(key, r.orderId ?? null),
       });
     }
   }
@@ -129,5 +148,6 @@ export function momentText(m: Moment): Piece[] {
   if (m.kind === "welcome") return [{ text: m.figures === false ? FIXED_LINES.noFigures : FIXED_LINES.firstVisit }];
   if (m.kind === "new") return [{ text: m.text }];
   if (m.kind === "plan") return [{ text: TOPIC_LINE[m.topic] }];
+  if (m.kind === "won") return fill(FIXED_LINES.won, m.slots);
   return fill(FIXED_LINES[m.variant], m.slots);
 }

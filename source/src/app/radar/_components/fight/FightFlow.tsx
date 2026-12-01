@@ -18,13 +18,14 @@ import { answerFills, answerHelps, fightEvidence, fightSteps, fightMeter, includ
 import { isPastDue } from "./fight-screen";
 import type { FightCaseView, FightQuestion } from "./fight-cases";
 import type { FightChannelName } from "./fight-api-types";
-import { evidenceMark } from "@/lib/ratio-radar/payments-core/verdict-copy";
+import { evidenceMark, isTooSmall } from "@/lib/ratio-radar/payments-core/verdict-copy";
 import { blockedSentence, PLATFORM_NAME } from "@/lib/ratio-radar/payments-core/fight-blocked";
 import { fightSide, fightStake, fightStep, type FightStepFacts, type Row } from "@/lib/marlo/sections";
 import type { Gates } from "@/lib/marlo/items";
 import { ExplainButton } from "../explain-sections";
 import { ExplainSlot } from "../marlo-card";
 import { marloTime } from "@/lib/marlo/time";
+import { AI_ORDER_QUESTION_ID, AI_ORDER_QUESTION_TEXT, type AiOrderState } from "@/lib/ratio-radar/fight/ai-order";
 
 /** Results that recorded no response and can come out differently on a second try, so Prepare is offered again.
  *  "gone" and "invalid" are left out: the chargeback is deleted, or the same build fails the same way. */
@@ -96,6 +97,13 @@ export function notReady(session: ClientSession | null, asking: ClientQuestion[]
   return `Answer the ${open} ${open === 1 ? "question" : "questions"} still open, then prepare your response.`;
 }
 
+/** The AI-shopping-assistant question's state from a server body: absent unless it is asked. */
+function aiOrderOf(raw: unknown): AiOrderState | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const a = (raw as { answer?: unknown }).answer;
+  return { answer: a === "yes" || a === "no" ? a : null };
+}
+
 const twoChoice = (q: ClientQuestion) => q.shape === "choice" && (q.choices?.length ?? 0) === 2 && !q.choices!.some((c) => c.needs?.length || c.fields?.length);
 
 /**
@@ -151,6 +159,9 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   // Today's send check on a response an earlier build held (Stripe check 5,
   // m1): undefined when none was held, null when the check could not run.
   const [recheck, setRecheck] = useState<{ blockers: string[] } | null | undefined>(undefined);
+  // Item 16 step 3: the optional AI-shopping-assistant question, present only
+  // when the dispute read asks it. Its upload slot opens on a yes the server saved.
+  const [aiOrder, setAiOrder] = useState<AiOrderState | undefined>(undefined);
   const [prefix, setPrefix] = useState(basePath);
   useEffect(() => {
     if (typeof window !== "undefined") setPrefix(visiblePrefix(basePath, window.location.pathname));
@@ -176,6 +187,9 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         setDecideRefund(body.decideRefund === true);
         setPlaced(body.placed === true);
         if (body.recheck !== undefined) setRecheck(body.recheck as { blockers: string[] } | null);
+        const ai = aiOrderOf(body.aiOrder);
+        setAiOrder(ai);
+        if (ai?.answer) setPicked((cur) => ({ [AI_ORDER_QUESTION_ID]: ai.answer!, ...cur }));
         if (body.session) {
           setSession(body.session as ClientSession);
           // A question reopens on what was saved (Stripe check 5, m6).
@@ -221,7 +235,12 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
   // Step 3 asks the missing business facts first, then the chargeback's own
   // questions. Only the chargeback's questions count toward the bank's list.
   const bizQuestions = businessQuestions(bizAsked, session?.missingBusiness ?? []);
-  const asking: ClientQuestion[] = [...bizQuestions, ...questions];
+  // The AI-shopping-assistant question comes last, optional, and is not one
+  // of the chargeback's own: it never counts toward the bank's list.
+  const aiQuestion: ClientQuestion[] = aiOrder
+    ? [{ id: AI_ORDER_QUESTION_ID, text: AI_ORDER_QUESTION_TEXT, shape: "choice", choices: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], optional: true, answered: aiOrder.answer !== null }]
+    : [];
+  const asking: ClientQuestion[] = [...bizQuestions, ...questions, ...aiQuestion];
   // Live, the server says what is answered: a tap that was refused, or an
   // answer a later change made no longer fit, is still open (Stripe final
   // check 8, M1). The fixture has no server, so a tap counts there.
@@ -251,6 +270,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
 
   async function answer(q: ClientQuestion, a: Answer, label?: string) {
     if (isBusinessQuestion(q.id)) return saveBusiness(q, a);
+    if (q.id === AI_ORDER_QUESTION_ID) return saveAiOrder(a, label);
     if (label) setPicked((cur) => ({ ...cur, [q.id]: label }));
     if (fixture) return;
     try {
@@ -261,11 +281,40 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         setError(typeof refused?.message === "string" ? refused.message : copy.saveFailed);
         return;
       }
-      setSession((await res.json()) as ClientSession);
+      const next = (await res.json()) as ClientSession & { aiOrder?: AiOrderState };
+      setSession(next);
+      // The answer may have decided whether the AI question is asked (an
+      // umbrella code's claim question): follow what the server says, so a
+      // slot never outlives the question it belongs to.
+      setAiOrder(aiOrderOf(next.aiOrder));
       setChanged(true);
       staleLetter();
       setError(null);
     } catch {
+      setError(copy.saveFailed);
+    }
+  }
+
+  /** Item 16 step 3. Changes no word of the response, so nothing is made stale;
+   *  the slot follows only what the server says it saved. */
+  async function saveAiOrder(a: Answer, label?: string) {
+    if (label) setPicked((cur) => ({ ...cur, [AI_ORDER_QUESTION_ID]: label }));
+    if (fixture) return;
+    try {
+      const res = await api.fetch(`${api.base}/answer`, { method: "POST", body: JSON.stringify(answerBody({ disputeId: c.id, questionId: AI_ORDER_QUESTION_ID, answer: a })) });
+      const body = res.ok ? ((await res.json().catch(() => null)) as { aiOrder?: AiOrderState } | null) : null;
+      const saved = body?.aiOrder?.answer;
+      if (saved !== "yes" && saved !== "no") {
+        setAiOrder((cur) => (cur ? { answer: null } : cur));
+        setPicked((cur) => { const next = { ...cur }; delete next[AI_ORDER_QUESTION_ID]; return next; });
+        setError(copy.saveFailed);
+        return;
+      }
+      setAiOrder({ answer: saved });
+      setError(null);
+    } catch {
+      setAiOrder((cur) => (cur ? { answer: null } : cur));
+      setPicked((cur) => { const next = { ...cur }; delete next[AI_ORDER_QUESTION_ID]; return next; });
       setError(copy.saveFailed);
     }
   }
@@ -415,7 +464,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         ) : (
           <QuestionField key={q.id} question={q} initial={q.id === "business:timeZone" ? { timeZone: browserZone() } : undefined} onSave={(a) => answer(q, a, a.choice ?? (Array.isArray(a.ticks) && a.ticks.length === 0 ? "none" : "saved"))} />
         )}
-        <p className="s16-plain0">{biz ? "The bank needs this to know who is answering the chargeback. We ask it once." : "Each answer covers something the bank looks for on this kind of chargeback."}</p>
+        {q.id === AI_ORDER_QUESTION_ID ? null : <p className="s16-plain0">{biz ? "The bank needs this to know who is answering the chargeback. We ask it once." : "Each answer covers something the bank looks for on this kind of chargeback."}</p>}
       </>
     );
     nav = <button type="button" className="s16-pri s16-wide" onClick={forward}>Next</button>;
@@ -449,7 +498,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         {rebuild ? <p className="s16-plain" data-testid="fight-answers-changed">{copy.answersChanged}</p> : null}
         {!fixture && letter && !oldHold && !rebuild ? (
           <div className="s16-panel">
-            <ResultPanel result={letter} disputeId={c.id} dueBy={c.dueBy} channel={channel} onProgress={onProgress} pastDue={isPastDue(c.dueBy, now)} openQuestions={answered < questions.length} downloadFilled={false} flow />
+            <ResultPanel result={letter} disputeId={c.id} dueBy={c.dueBy} channel={channel} onProgress={onProgress} pastDue={isPastDue(c.dueBy, now)} openQuestions={answered < questions.length} downloadFilled={false} flow aiOrderExhibit={aiOrder?.answer === "yes"} />
           </div>
         ) : null}
         {sendsHere ? null : <p className="s16-plain">You can’t change it after sending.</p>}
@@ -530,8 +579,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
 
       <section className="s16-card" data-testid="fight-side">
         <div className="s16-ch">
-          <div><h2 className="s16-ct">{orderWord} {c.ref}</h2><div className="s16-ss">{[c.reason, c.network].filter(Boolean).join(" · ")}</div></div>
-          <ExplainButton section="fight-side" title={`${orderWord} ${c.ref}`} />
+          <div><h2 className="s16-ct">{orderWord} {c.ref}<ExplainButton section="fight-side" title={`${orderWord} ${c.ref}`} /></h2><div className="s16-ss">{[c.reason, c.network].filter(Boolean).join(" · ")}</div></div>
           <span className={`s16-dleft${late ? " is-red" : ""}`}>{sent && !shopifyHeld ? "Waiting for the bank" : c.daysLabel ?? ""}</span>
         </div>
         <ExplainSlot section="fight-side" items={() => fightSide(gates, marloRow(c, sent && !shopifyHeld), { figures: c.fromFigures === true, chance: c.chance != null, evidence: rows.length + (coverMode ? 0 : questions.length) > 0 })} />
@@ -549,7 +597,7 @@ export function FightFlow({ c, channel, orderWord, next, basePath, now, fixture,
         </ol>
         {hold !== undefined && !sent && !placed ? (
           <div className="s16-hold" data-testid="fight-hold">
-            <div aria-live="polite">{hold ? <p className="s16-plain0">{copy.holdOn}</p> : decideAccept ? <p className="s16-plain0">{copy.decideAcceptOn}</p> : decideRefund ? <p className="s16-plain0">{copy.decideRefundOn}</p> : null}</div>
+            <div aria-live="polite">{hold ? <p className="s16-plain0">{copy.holdOn}</p> : (decideAccept || decideRefund) && isTooSmall(decideAccept ? "Accept" : "Refund", c.amountCents) ? <p className="s16-plain0">{copy.decideTooSmallOn}</p> : decideAccept ? <p className="s16-plain0">{copy.decideAcceptOn}</p> : decideRefund ? <p className="s16-plain0">{copy.decideRefundOn}</p> : null}</div>
             <button type="button" className="s16-textlink" onClick={() => saveHold(!hold)} aria-busy={holdBusy}>{hold ? copy.holdUndo : copy.holdButton}</button>
             {holdError ? <p className="s16-plain0 s16-red" role="alert">{copy.saveFailed}</p> : null}
           </div>
